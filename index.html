@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14532d">
+<title>電子仕切書</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>電子仕切書</h1>
+  <div class="tabs"><button id="tabIn" class="on" type="button">入力</button><button id="tabList" type="button">一覧</button></div>
+  <button class="icon" id="btnSet" type="button" aria-label="設定">⚙</button>
+</header>
+
+<main id="pageIn">
+  <section class="card">
+    <div class="meta"><span id="noPrev"></span><span id="staffLbl"></span></div>
+    <div class="field"><label for="date">日付</label><input id="date" type="date"></div>
+    <div class="field"><label for="client">取引先</label><input id="client" type="text" list="clients" placeholder="会社名・お名前" autocomplete="off"><datalist id="clients"></datalist></div>
+    <div class="field"><label>区分</label><div class="seg" data-k="kubun"><button type="button" data-v="回収">回収</button><button type="button" data-v="会社持込">会社持込</button></div></div>
+    <div class="field"><label>支払</label><div class="seg" data-k="payment"><button type="button" data-v="現金">現金</button><button type="button" data-v="振込">振込</button></div></div>
+    <div class="field"><label>買い方</label><div class="seg" data-k="unit"><button type="button" data-v="個">個数買い</button><button type="button" data-v="kg">キロ買い</button></div></div>
+    <div class="field"><label>単価</label><div class="seg" data-k="tax"><button type="button" data-v="込">税込</button><button type="button" data-v="抜">税抜</button></div></div>
+  </section>
+
+  <section class="card">
+    <div class="grid" id="grid"></div>
+    <p class="hint">押した順に下へ並びます。同じ品目をもう一度押すと、その行に移ります。</p>
+  </section>
+
+  <section class="card">
+    <div id="lines"></div>
+    <button class="addded" id="addDed" type="button">＋ 控除（エレメント相殺など）</button>
+  </section>
+</main>
+
+<main id="pageList" hidden>
+  <section class="card"><div id="list"></div></section>
+  <p class="hint">「未送信」は、管理サイトができたら送る予定のデータです。今はこのスマホの中だけにあります。</p>
+</main>
+
+<div class="bar" id="bar">
+  <div class="tot"><small id="totSub">合計（税込）</small><b id="tot">¥0</b></div>
+  <button class="btn sub" id="btnCalc" type="button">電卓</button>
+  <button class="btn" id="btnIssue" type="button">発行</button>
+</div>
+
+<div class="calc" id="calc" aria-hidden="true">
+  <div class="calc-d"><button class="calc-close" id="calcClose" type="button">閉じる ▼</button><div class="r"><small id="calcExp"></small><br><b id="calcOut">0</b></div></div>
+  <div class="calc-k" id="calcKeys"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="qr noprint"><div id="qr"></div><p><b>お客さんのスマホのカメラで読み取ってもらってください</b></p></div>
+  <div id="slipView"></div>
+  <div style="display:flex;gap:8px;margin-top:10px" class="noprint">
+    <button class="btn sub" id="mClose" type="button" style="flex:1">閉じる</button>
+    <button class="btn" id="mNext" type="button" style="flex:1">次の仕切書へ</button>
+  </div>
+</div>
+
+<div class="modal" id="setModal">
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:18px">設定（このスマホだけに保存）</h2>
+    <div class="field"><label for="sCode">記号</label><input id="sCode" maxlength="4" placeholder="例：A"></div>
+    <div class="field"><label for="sName">担当者</label><input id="sName" placeholder="例：担当A"></div>
+    <p class="hint">記号は仕切書No.の先頭に付きます（例：A-20261202-01）。担当者ごとに変えてください。</p>
+    <h3 style="font-size:15px;margin:14px 0 6px">発行者の欄</h3>
+    <div class="field"><label for="iName">会社名</label><input id="iName"></div>
+    <div class="field"><label for="iAddr">住所</label><input id="iAddr"></div>
+    <div class="field"><label for="iTel">電話</label><input id="iTel"></div>
+    <div class="field"><label for="iReg">登録番号</label><input id="iReg"></div>
+  </section>
+  <div style="display:flex;gap:8px"><button class="btn sub" id="setCancel" type="button" style="flex:1">やめる</button><button class="btn" id="setSave" type="button" style="flex:1">保存</button></div>
+</div>
+
+<script src="qrcode.js"></script>
+<script src="slip.js"></script>
+<script>
+"use strict";
+var S = window.Slip, $ = function (id) { return document.getElementById(id); };
+// 品目ボタン。打ち合わせ「Sが先に出てほしい」に合わせ、Sから始めてSSは最後
+var SIZES = ["S", "SM", "MS", "M", "ML", "LS", "L", "LL", "LLL", "SS"];
+var EXTRA = ["産業用", "アルミ", "ハイブリッド", "フォークリフト"];
+var DUMMY_ISSUER = { name: "株式会社サンプル商会（見本）", addr: "〇〇県〇〇市〇〇町1-2-3", tel: "000-000-0000", reg: "T0000000000000" };
+
+// ---- 保存（このスマホの中だけ） ----
+function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function newDraft(prev) {
+  prev = prev || {};
+  return { date: today(), client: "", kubun: prev.kubun || "回収", payment: prev.payment || "現金", unit: "個", tax: "込", lines: [] };
+}
+var settings = load("set.v1", { code: "A", name: "担当A", issuer: DUMMY_ISSUER });
+var slips = load("hist.v1", []);
+var draft = load("draft.v1", null) || newDraft();
+if (!draft.date) draft.date = today();
+var seq = 0;
+draft.lines.forEach(function (l) { seq = Math.max(seq, l.id || 0); });
+function persist() { save("draft.v1", draft); }
+
+// ---- 仕切書No.（担当者記号-年月日-その日の連番） ----
+function nextNo(date) {
+  var prefix = (settings.code || "X") + "-" + date.replace(/-/g, "") + "-";
+  var n = slips.filter(function (r) { return r.no.indexOf(prefix) === 0; }).length + 1;
+  return prefix + String(n).padStart(2, "0");
+}
+
+// ---- 画面の描画 ----
+function renderHead() {
+  $("date").value = draft.date;
+  $("client").value = draft.client;
+  $("noPrev").textContent = "No. " + nextNo(draft.date) + "（発行時に確定）";
+  $("staffLbl").textContent = "担当：" + settings.name;
+  document.querySelectorAll(".seg").forEach(function (seg) {
+    seg.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", draft[seg.dataset.k] === b.dataset.v); });
+  });
+  var names = {};
+  slips.forEach(function (r) { if (r.client) names[r.client] = 1; });
+  $("clients").innerHTML = Object.keys(names).map(function (n) { return "<option value=\"" + S.esc(n) + "\">"; }).join("");
+}
+function renderGrid() {
+  var used = {};
+  draft.lines.forEach(function (l) { if (l.kind === "item") used[l.name] = 1; });
+  $("grid").innerHTML = SIZES.map(function (n) { return '<button type="button" data-item="' + n + '"' + (used[n] ? ' class="used"' : "") + ">" + n + "</button>"; }).join("") +
+    EXTRA.map(function (n) { return '<button type="button" class="wide' + (used[n] ? " used" : "") + '" data-item="' + n + '">' + n + "</button>"; }).join("") +
+    '<button type="button" class="other" data-item="">＋ その他（自由入力：草刈り機など）</button>';
+}
+function unitLabel() { return draft.unit === "kg" ? "kg" : "個"; }
+function lineHtml(l) {
+  if (l.kind === "deduct") {
+    return '<div class="ln ded" data-id="' + l.id + '"><div class="ln-h"><div class="nm"><input data-f="name" value="' + S.esc(l.name) + '"></div><button class="del" data-del="' + l.id + '" type="button" aria-label="削除">×</button></div>' +
+      '<div class="ln-b"><span>控除額</span><input data-f="price" inputmode="numeric" placeholder="金額" value="' + S.esc(l.price) + '"></div>' +
+      '<div class="ln-amt"><input data-f="note" placeholder="メモ" value="' + S.esc(l.note) + '"><b data-amt>' + S.yen(S.lineAmount(l)) + "</b></div></div>";
+  }
+  var nm = l.free ? '<input data-f="name" placeholder="品名（例：草刈り機）" value="' + S.esc(l.name) + '">' : S.esc(l.name);
+  return '<div class="ln" data-id="' + l.id + '"><div class="ln-h"><div class="nm">' + nm + '</div><button class="del" data-del="' + l.id + '" type="button" aria-label="削除">×</button></div>' +
+    '<div class="ln-b"><input data-f="qty" inputmode="decimal" placeholder="数量" value="' + S.esc(l.qty) + '"><span>' + unitLabel() + ' ×</span>' +
+    '<input data-f="price" inputmode="decimal" placeholder="単価" value="' + S.esc(l.price) + '"><span>円</span></div>' +
+    '<div class="ln-amt"><input data-f="note" placeholder="摘要（型式など）" value="' + S.esc(l.note) + '"><b data-amt>' + S.yen(S.lineAmount(l)) + "</b></div></div>";
+}
+function renderLines() {
+  $("lines").innerHTML = draft.lines.length ? draft.lines.map(lineHtml).join("") : '<div class="empty">上の品目ボタンを押すと、ここに行が増えます</div>';
+  renderGrid();
+  renderTotal();
+}
+function renderTotal() {
+  var t = S.totals(draft);
+  $("tot").textContent = S.yen(t.total);
+  $("totSub").textContent = draft.tax === "抜" ? "合計（税込）小計" + S.yen(t.subtotal) + "＋税" + S.yen(t.taxAmount) : "合計（税込）うち消費税" + S.yen(t.taxAmount);
+}
+function findLine(id) { for (var i = 0; i < draft.lines.length; i++) if (draft.lines[i].id === id) return draft.lines[i]; return null; }
+function focusLine(id, field) {
+  var el = document.querySelector('.ln[data-id="' + id + '"] [data-f="' + field + '"]');
+  if (el) { el.focus(); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+}
+
+// ---- 操作 ----
+$("grid").addEventListener("click", function (e) {
+  var b = e.target.closest("button[data-item]"); if (!b) return;
+  var name = b.dataset.item;
+  if (name) {
+    var ex = draft.lines.filter(function (l) { return l.kind === "item" && !l.free && l.name === name; })[0];
+    if (ex) { focusLine(ex.id, "qty"); return; }
+  }
+  var l = { id: ++seq, kind: "item", name: name, qty: "", price: "", note: "", free: !name };
+  draft.lines.push(l); persist(); renderLines();
+  focusLine(l.id, name ? "qty" : "name");
+});
+$("addDed").addEventListener("click", function () {
+  var l = { id: ++seq, kind: "deduct", name: "エレメント相殺", qty: "", price: "", note: "" };
+  draft.lines.push(l); persist(); renderLines(); focusLine(l.id, "price");
+});
+$("lines").addEventListener("input", function (e) {
+  var f = e.target.dataset.f; if (!f) return;
+  var row = e.target.closest(".ln"), l = findLine(Number(row.dataset.id)); if (!l) return;
+  l[f] = e.target.value;
+  row.querySelector("[data-amt]").textContent = S.yen(S.lineAmount(l));
+  persist(); renderTotal();
+});
+$("lines").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-del]"); if (!b) return;
+  var id = Number(b.dataset.del), l = findLine(id);
+  if ((l.qty || l.price) && !confirm("「" + (l.name || "この行") + "」を消しますか？")) return;
+  draft.lines = draft.lines.filter(function (x) { return x.id !== id; });
+  persist(); renderLines();
+});
+document.querySelectorAll(".seg").forEach(function (seg) {
+  seg.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    draft[seg.dataset.k] = b.dataset.v; persist(); renderHead();
+    if (seg.dataset.k === "unit") renderLines(); else renderTotal();
+  });
+});
+$("date").addEventListener("change", function () { draft.date = $("date").value || today(); persist(); renderHead(); });
+$("client").addEventListener("input", function () { draft.client = $("client").value; persist(); });
+
+// ---- 発行 ----
+$("btnIssue").addEventListener("click", function () {
+  var lines = draft.lines.filter(function (l) { return l.kind === "deduct" ? S.num(l.price) : (S.num(l.qty) || S.num(l.price) || l.name); });
+  if (!lines.some(function (l) { return l.kind === "item"; })) { alert("品目を1つ以上入れてください"); return; }
+  var bad = lines.filter(function (l) { return l.kind === "item" && (!(S.num(l.qty) > 0) || !(S.num(l.price) > 0) || !l.name); });
+  if (bad.length) { alert("数量・単価・品名が入っていない行があります：\n" + bad.map(function (l) { return "・" + (l.name || "その他"); }).join("\n")); return; }
+  if (!draft.client.trim() && !confirm("取引先が空です。このまま発行しますか？")) return;
+  var rec = {
+    no: nextNo(draft.date), createdAt: new Date().toISOString(), date: draft.date, client: draft.client.trim(),
+    staff: { code: settings.code, name: settings.name }, kubun: draft.kubun, payment: draft.payment, unit: draft.unit, tax: draft.tax,
+    issuer: settings.issuer,
+    lines: lines.map(function (l) { return { kind: l.kind, name: l.name || "その他", qty: l.kind === "deduct" ? "" : S.num(l.qty), price: S.num(l.price), note: l.note || "" }; }),
+    status: "未送信"
+  };
+  var t = S.totals(rec); rec.subtotal = t.subtotal; rec.taxAmount = t.taxAmount; rec.total = t.total;
+  rec.lines.forEach(function (l) { l.amount = S.lineAmount(l); });
+  slips.unshift(rec); save("hist.v1", slips);
+  draft = newDraft(draft); persist();
+  closeCalc(); renderHead(); renderLines();
+  openSlip(rec);
+});
+function slipUrl(rec) { return new URL("v.html", location.href).href.split("#")[0] + "#" + S.encode(rec); }
+function openSlip(rec) {
+  var url = slipUrl(rec), qr = qrcode(0, "M");
+  qr.addData(url); qr.make();
+  $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+  $("slipView").innerHTML = S.renderSlip(rec);
+  $("modal").classList.add("open"); window.scrollTo(0, 0);
+}
+$("mClose").addEventListener("click", function () { $("modal").classList.remove("open"); });
+$("mNext").addEventListener("click", function () { $("modal").classList.remove("open"); showPage("in"); window.scrollTo(0, 0); });
+
+// ---- 一覧 ----
+function renderList() {
+  $("list").innerHTML = slips.length ? slips.map(function (r, i) {
+    return '<div class="item" data-i="' + i + '"><div><b>' + S.esc(r.client || "（取引先未入力）") + "</b><small>" + S.esc(r.no) + "　" + S.esc(r.date) + "</small></div>" +
+      '<div class="r" style="flex:none"><b>' + S.yen(r.total) + '</b><br><span class="badge">' + S.esc(r.status) + "</span></div></div>";
+  }).join("") : '<div class="empty">まだ発行していません</div>';
+}
+$("list").addEventListener("click", function (e) {
+  var it = e.target.closest(".item"); if (it) openSlip(slips[Number(it.dataset.i)]);
+});
+function showPage(p) {
+  $("pageIn").hidden = p !== "in"; $("pageList").hidden = p !== "list";
+  $("tabIn").classList.toggle("on", p === "in"); $("tabList").classList.toggle("on", p === "list");
+  $("bar").style.display = p === "in" ? "" : "none";
+  if (p === "list") { closeCalc(); renderList(); }
+}
+$("tabIn").addEventListener("click", function () { showPage("in"); });
+$("tabList").addEventListener("click", function () { showPage("list"); });
+
+// ---- 設定 ----
+$("btnSet").addEventListener("click", function () {
+  $("sCode").value = settings.code; $("sName").value = settings.name;
+  $("iName").value = settings.issuer.name; $("iAddr").value = settings.issuer.addr; $("iTel").value = settings.issuer.tel; $("iReg").value = settings.issuer.reg;
+  $("setModal").classList.add("open");
+});
+$("setCancel").addEventListener("click", function () { $("setModal").classList.remove("open"); });
+$("setSave").addEventListener("click", function () {
+  settings = { code: ($("sCode").value.trim() || "A").toUpperCase(), name: $("sName").value.trim() || "担当A",
+    issuer: { name: $("iName").value.trim(), addr: $("iAddr").value.trim(), tel: $("iTel").value.trim(), reg: $("iReg").value.trim() } };
+  save("set.v1", settings); $("setModal").classList.remove("open"); renderHead();
+});
+
+// ---- 電卓（明細を見ながら使える。結果を最後に触った入力欄へ入れられる） ----
+var lastInput = null, cExp = "", cCur = "0", cDone = false;
+document.addEventListener("focusin", function (e) { if (e.target.matches && e.target.matches('#lines input[data-f="qty"],#lines input[data-f="price"]')) lastInput = e.target; });
+var KEYS = ["C", "⌫", "÷", "×", "7", "8", "9", "−", "4", "5", "6", "＋", "1", "2", "3", "=", "0", ".", "入力欄へ"];
+$("calcKeys").innerHTML = KEYS.map(function (k) {
+  var cls = "÷×−＋".indexOf(k) >= 0 || k === "C" || k === "⌫" ? "op" : k === "=" ? "eq" : k === "入力欄へ" ? "ins" : "";
+  var span = k === "0" ? ' style="grid-column:span 1"' : k === "入力欄へ" ? ' style="grid-column:span 2"' : k === "=" ? ' style="grid-row:span 2"' : "";
+  return '<button type="button" class="' + cls + '" data-k="' + k + '"' + span + ">" + k + "</button>";
+}).join("");
+function evalExp(exp) {
+  var t = exp.match(/(\d+\.?\d*|[+\-*/])/g) || [], vals = [], ops = [];
+  function ap() { var b = vals.pop(), a = vals.pop(), o = ops.pop(); vals.push(o === "+" ? a + b : o === "-" ? a - b : o === "*" ? a * b : b === 0 ? NaN : a / b); }
+  var pr = { "+": 1, "-": 1, "*": 2, "/": 2 };
+  t.forEach(function (x) { if (pr[x]) { while (ops.length && pr[ops[ops.length - 1]] >= pr[x]) ap(); ops.push(x); } else vals.push(parseFloat(x)); });
+  while (ops.length && vals.length > 1) ap();
+  var v = vals[0];
+  return isFinite(v) ? Math.round(v * 1e6) / 1e6 : NaN;
+}
+function calcShow() {
+  $("calcOut").textContent = cCur === "" ? "0" : (isNaN(Number(cCur)) ? "エラー" : Number(cCur).toLocaleString("ja-JP", { maximumFractionDigits: 6 }));
+  $("calcExp").textContent = cExp.replace(/\*/g, "×").replace(/\//g, "÷").replace(/-/g, "−").replace(/\+/g, "＋");
+}
+$("calcKeys").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b) return; var k = b.dataset.k;
+  var map = { "÷": "/", "×": "*", "−": "-", "＋": "+" };
+  if (k === "C") { cExp = ""; cCur = "0"; cDone = false; }
+  else if (k === "⌫") { cCur = cCur.length > 1 ? cCur.slice(0, -1) : "0"; }
+  else if (map[k]) { cExp += (cCur || "0") + map[k]; cCur = ""; cDone = false; }
+  else if (k === "=") { var v = evalExp(cExp + (cCur || "0")); cExp = ""; cCur = isNaN(v) ? "NaN" : String(v); cDone = true; }
+  else if (k === "入力欄へ") {
+    var val = cExp ? evalExp(cExp + (cCur || "0")) : Number(cCur);
+    if (!lastInput || !document.body.contains(lastInput)) { alert("先に、入れたい数量か単価の欄をタップしてください"); return; }
+    if (isNaN(val)) return;
+    lastInput.value = String(val); lastInput.dispatchEvent(new Event("input", { bubbles: true }));
+    lastInput.closest(".ln").scrollIntoView({ block: "center", behavior: "smooth" });
+    return;
+  }
+  else if (k === ".") { if (cDone) { cCur = "0"; cDone = false; } if (cCur.indexOf(".") < 0) cCur = (cCur || "0") + "."; }
+  else { if (cDone) { cCur = ""; cDone = false; } cCur = cCur === "0" ? k : cCur + k; }
+  calcShow();
+});
+function openCalc() { $("calc").classList.add("open"); $("calc").setAttribute("aria-hidden", "false"); if (document.activeElement) document.activeElement.blur(); $("pageIn").style.paddingBottom = ($("calc").offsetHeight + 20) + "px"; }
+function closeCalc() { $("calc").classList.remove("open"); $("calc").setAttribute("aria-hidden", "true"); $("pageIn").style.paddingBottom = ""; }
+$("btnCalc").addEventListener("click", openCalc);
+$("calcClose").addEventListener("click", closeCalc);
+
+renderHead(); renderLines(); calcShow();
+</script>
+</body>
+</html>
