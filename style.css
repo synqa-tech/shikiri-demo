@@ -178,8 +178,8 @@ body.app{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;display
 .seg2 button{flex:1;border:0;background:none;min-height:46px;border-radius:7px;font-size:17px}
 .seg2 button.on{background:var(--main);color:#fff;font-weight:700}
 .cgrid .datebox{width:auto;flex-direction:row;font-size:17px}
-.sheet-bg.top{align-items:flex-start}
-.sheet-bg.top .sheet{border-radius:0 0 14px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
+.sheet-bg.up{align-items:flex-start}
+.sheet-bg.up .sheet{border-radius:0 0 14px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
 .sin{display:flex;gap:6px}
 .sin .btn{flex:none}
 /* 明細の行を低く */
@@ -224,3 +224,32 @@ body.app{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;display
 @media (max-height:620px){.kchiprow{margin-bottom:4px}.knote{height:40px}}
 @media (max-width:340px){.ln .nm{padding:0 0 1px;font-size:14px}.ln{padding-top:1px;padding-bottom:1px}}
 @media (min-width:341px) and (max-width:370px){.ln{grid-template-columns:58px minmax(0,1fr) 8px minmax(0,1fr) 72px 44px;gap:3px}}
+/* 11/29 2回目：入力の文字が見えない不具合対策（文字色を明示） */
+input,textarea{color:#14191e;-webkit-text-fill-color:#14191e;caret-color:#1d4ed8;background-color:#fff;opacity:1}
+input::placeholder,textarea::placeholder{color:#9aa5b1;-webkit-text-fill-color:#9aa5b1}
+textarea{font:16px/1.4 inherit;font-family:inherit;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px}
+.cl2{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.cl2 em{font-style:normal;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cres{margin-top:8px;max-height:60vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.citem{display:block;width:100%;text-align:left;min-height:52px;border:0;border-bottom:1px solid var(--line);background:#fff;padding:6px 4px}
+.citem b{display:block;font-size:17px}
+.citem small{color:var(--sub);font-size:12px}
+.citem.new b{color:var(--main)}
+.sheet-bg.up .sheet{max-height:100%}
+.filters input[type=search]{margin-bottom:6px}
+.frow{display:flex;align-items:center;gap:6px;margin-top:6px}
+.frow>span{flex:none;width:34px;font-size:13px;color:var(--sub)}
+.fchips{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;flex:1}
+.fchips::-webkit-scrollbar{display:none}
+.fchips button{flex:none;min-height:44px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:0 14px;font-size:15px}
+.fchips button.on{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
+.range{display:flex;align-items:center;gap:4px;flex:1}
+.fsum{padding:2px 6px 8px;font-size:15px}
+.badge.imp{background:#e6eefb;color:#1d3f8f}
+.setfield label{width:auto}
+#setModal .field{flex-wrap:wrap}
+#setModal .field>label{width:100%}
+.sheet-bg,.sheet{color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#6b7580;-webkit-text-fill-color:#6b7580}
+.client b.ph{color:#6b7580}
+.fld .v.ph{color:#6b7580}
