@@ -5,4 +5,4 @@
 - 入力画面: index.html
 - 明細の表示: v.html（QRから開く）
 
-qrcode.js は Kazuhiko Arase 氏の MIT ライセンスのライブラリです。
+qrcode.js（Kazuhiko Arase）と html2canvas.min.js（Niklas von Hertzen）は MIT ライセンスのライブラリです。

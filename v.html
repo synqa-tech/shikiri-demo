@@ -4,30 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
 <title>仕切書</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main style="padding:12px 12px 24px;max-width:640px;margin:0 auto">
+  <div class="noprint" id="saveBox" style="margin-bottom:10px" hidden>
+    <button class="btn" type="button" id="btnSave" style="width:100%;font-size:18px">画像で保存する</button>
+    <p class="hint" id="saveHint" style="font-size:14px">押すとメニューが出ます。「画像を保存」を選ぶと、写真に入ります。</p>
+  </div>
   <div id="out"></div>
   <div class="noprint" style="margin-top:12px">
-    <p class="hint" style="font-size:14px">この画面をスクリーンショットすると、写真に保存できます。</p>
-    <button class="btn" type="button" onclick="window.print()" style="width:100%">印刷・PDFで保存</button>
+    <button class="btn sub" type="button" onclick="window.print()" style="width:100%">印刷・PDFで保存</button>
   </div>
 </main>
 <script src="slip.js"></script>
+<script src="html2canvas.min.js"></script>
 <script>
 (function () {
-  var out = document.getElementById("out");
+  var out = document.getElementById("out"), rec = null;
   try {
     var h = location.hash.slice(1);
     if (!h) throw new Error("no data");
-    var rec = Slip.decode(h);
+    rec = Slip.decode(h);
     out.innerHTML = Slip.renderSlip(rec);
     document.title = "仕切書 " + rec.no;
+    document.getElementById("saveBox").hidden = false;
   } catch (e) {
     out.innerHTML = '<div class="card">仕切書を表示できませんでした。担当者にもう一度QRを出してもらってください。</div>';
+    return;
   }
+  // 明細を画像にして、スマホの共有メニューから「画像を保存」できるようにする。
+  // 何も押さずに勝手に保存することは、ブラウザの決まりでできない。
+  var btn = document.getElementById("btnSave"), hint = document.getElementById("saveHint");
+  btn.addEventListener("click", function () {
+    btn.disabled = true; btn.textContent = "画像を作っています…";
+    html2canvas(out.querySelector(".slip"), { scale: 2, backgroundColor: "#ffffff" }).then(function (canvas) {
+      canvas.toBlob(function (blob) {
+        var name = "仕切書_" + rec.no + ".png";
+        var file = new File([blob], name, { type: "image/png" });
+        btn.disabled = false; btn.textContent = "画像で保存する";
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: "仕切書 " + rec.no }).catch(function () {});
+        } else {
+          // 共有に対応していない機種：画像を表示して、長押しで保存してもらう
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+          var img = new Image(); img.src = url; img.style.cssText = "width:100%;margin-top:10px;border:1px solid #ccc";
+          hint.textContent = "下の画像を長押しして「写真に保存」を選んでください。";
+          document.getElementById("saveBox").appendChild(img);
+        }
+      }, "image/png");
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = "画像で保存する";
+      hint.textContent = "画像を作れませんでした。この画面をスクリーンショットしてください。";
+    });
+  });
 })();
 </script>
 </body>

@@ -55,13 +55,13 @@
     var rows = (rec.lines || []).map(function (l) {
       var a = lineAmount(l);
       if (l.kind === "deduct") {
-        return '<tr class="ded"><td>' + md(rec.date) + "</td><td>" + esc(l.name || "控除") +
-          '</td><td></td><td></td><td class="r">' + yen(a) + "</td><td>" + esc(l.note) + "</td></tr>";
+        return '<tr class="ded"><td>' + md(rec.date) + "</td><td class=\"w\">" + esc(l.name || "控除") +
+          '</td><td></td><td></td><td class="r">' + yen(a) + '</td><td class="w">' + esc(l.note) + "</td></tr>";
       }
-      return "<tr><td>" + md(rec.date) + "</td><td>" + esc(l.name) + '</td><td class="r">' +
+      return "<tr><td>" + md(rec.date) + '</td><td class="w">' + esc(l.name) + '</td><td class="r">' +
         esc(num(l.qty).toLocaleString("ja-JP")) + unit + '</td><td class="r">' +
         esc(num(l.price).toLocaleString("ja-JP")) + '</td><td class="r">' + yen(a) +
-        "</td><td>" + esc(l.note) + "</td></tr>";
+        '</td><td class="w">' + esc(l.note) + "</td></tr>";
     }).join("");
     return (
       '<div class="slip">' +
