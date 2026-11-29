@@ -253,3 +253,44 @@ textarea{font:16px/1.4 inherit;font-family:inherit;width:100%;border:1px solid v
 input::placeholder,textarea::placeholder{color:#6b7580;-webkit-text-fill-color:#6b7580}
 .client b.ph{color:#6b7580}
 .fld .v.ph{color:#6b7580}
+.slip-corr{margin-top:8px;font-size:13px;color:#b42318;font-weight:700}
+.slip-sig{display:flex;align-items:center;gap:10px;margin-top:10px;border-top:1px solid #d6deef;padding-top:8px;font-size:13px}
+.slip-sig img{height:56px;max-width:70%;border-bottom:1px solid #14213d}
+.slip-sig em{font-style:normal}
+/* 11/29 3回目：固定行・待機中の下部・訂正・サイン */
+.panel.idle .kpwrap{display:none}
+.panel.keys .idlebar{display:none}
+.idlebar{display:flex;gap:6px}
+.idlebar button{flex:1;min-height:48px;border:0;border-radius:9px;background:#fff;color:var(--ink);font-size:16px;font-weight:700}
+.idlebar button.d{background:#fde8e6;color:var(--red)}
+.ln.blank{background:#f7f9fa}
+.ln.blank .nm{color:#3b4650}
+.ln .amt.zero{color:#b5bdc4;font-weight:400}
+.del.clr{color:#9aa5b1}
+.kchips button small{display:block;font-size:10px;font-weight:400;opacity:.85;line-height:1}
+.kchips button{line-height:1.1}
+.corrbar{display:flex;align-items:center;gap:8px;background:#fde8e6;color:var(--red);font-weight:700;font-size:14px;border-radius:8px;padding:2px 4px 2px 10px;margin-bottom:6px}
+.corrbar span{flex:1}
+.corrbar button{min-height:40px;border:1px solid var(--red);background:#fff;color:var(--red);border-radius:8px;padding:0 10px;font-size:14px}
+.sigbox{position:relative;border:2px dashed #9aa5b1;border-radius:10px;background:#fff;height:200px;margin:8px 0}
+.sigbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;z-index:1}
+.sigline{position:absolute;left:12px;right:12px;bottom:40px;border-bottom:1px solid #c5ccd3;color:#9aa5b1;font-size:12px;padding-bottom:2px;pointer-events:none}
+#sigSheet .bt .btn:disabled{opacity:.4}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.mbtns #mNext{grid-column:1 / -1}
+.voided{color:var(--red);font-weight:700;padding:20px 0;margin:0}
+.citem .addr{display:block;font-size:11px;color:#5d6874}
+.chk{background:#fff4e5;color:#8a4b00;border-radius:4px;padding:0 4px;font-size:10px}
+.item.void{opacity:.55}
+.item.void b{text-decoration:line-through}
+.badge.vd{background:#eee;color:#666}
+.fsum small{display:block;color:var(--sub);font-size:12px}
+#sigSheet .bt{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}#sigSheet .bt .btn{padding:0 6px;font-size:16px;white-space:nowrap}
+/* 8回目の指摘：お知らせは上に出し、テンキーを覆わない。下部の高さは待機中も入力中も同じ */
+.toast{bottom:auto;pointer-events:none}
+.toast button{pointer-events:auto}
+.panel .kpwrap,.panel .idlebar{height:calc(46px * 5 + 5px * 4)}
+.idlebar{flex-direction:column}
+.idlebar button{flex:1}
+.idlebar .hintline{color:#cbd2d9;font-size:13px;text-align:center;flex:none;padding:2px 0}
+@media (max-height:620px){.panel .kpwrap,.panel .idlebar{height:calc(40px * 5 + 4px * 4)}}

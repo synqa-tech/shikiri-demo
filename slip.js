@@ -67,6 +67,7 @@
       '<div class="slip">' +
       '<div class="slip-h"><div><div class="slip-title">仕 切 書</div><div class="slip-sub">（古物商特例）</div></div>' +
       '<div class="slip-no">No. ' + esc(rec.no) + "<br>" + fmtDate(rec.date) + "</div></div>" +
+      (rec.corrects ? '<div class="slip-corr">No. ' + esc(rec.corrects) + " の訂正版です</div>" : "") +
       '<div class="slip-to"><span class="slip-client">' + esc(rec.client || "（取引先未入力）") + "</span> 様</div>" +
       '<div class="slip-lead">下記のとおり申し上げます</div>' +
       '<div class="slip-total"><span>税込合計金額</span><b>' + yen(t.total) + "</b></div>" +
@@ -80,7 +81,10 @@
       "<tr><th>消費税額等" + (rec.tax === "抜" ? "" : "（内税）") + "</th><td>" + yen(t.taxAmount) + "</td></tr>" +
       '<tr class="big"><th>合計（税込）</th><td>' + yen(t.total) + "</td></tr>" +
       "<tr><th>お支払い</th><td>" + esc(rec.payment) + "</td></tr>" +
-      "</table></div>"
+      "</table>" +
+      (rec.sig ? '<div class="slip-sig"><span>受領サイン</span><img alt="受領サイン" src="' + esc(rec.sig) + '"></div>'
+        : rec.signed ? '<div class="slip-sig"><span>受領サイン</span><em>済（会社控えに保存）</em></div>' : "") +
+      "</div>"
     );
   }
 
@@ -103,7 +107,7 @@
       rec.unit, rec.tax, [iss.name, iss.addr, iss.tel, iss.reg],
       (rec.lines || []).map(function (l) {
         return [l.kind === "deduct" ? 1 : 0, l.name, l.qty, l.price, l.note || ""];
-      })];
+      }), rec.sig || rec.signed ? 1 : 0, rec.corrects || ""];
     return b64urlFromStr(JSON.stringify(a));
   }
   function decode(s) {
@@ -114,7 +118,8 @@
       issuer: { name: a[8][0], addr: a[8][1], tel: a[8][2], reg: a[8][3] },
       lines: a[9].map(function (l) {
         return { kind: l[0] ? "deduct" : "item", name: l[1], qty: l[2], price: l[3], note: l[4] };
-      })
+      }),
+      signed: !!a[10], corrects: a[11] || ""
     };
   }
 
