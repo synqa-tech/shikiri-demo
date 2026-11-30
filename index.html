@@ -110,7 +110,8 @@
   <section class="card">
     <h3 style="font-size:15px;margin:0 0 6px">データの取り込み（スマホ1台につき最初の1回だけ）</h3>
     <p class="hint" id="impInfo"></p>
-    <textarea id="impText" rows="3" placeholder="渡された取り込み用の文字を貼り付け"></textarea>
+    <p class="hint">取り込み用の文字が何個かに分かれている時は、1個ずつ貼って「取り込む」を押すか、全部を続けて貼ってもかまいません（1番目から順に）。</p>
+    <textarea id="impText" rows="4" placeholder="渡された取り込み用の文字を貼り付け"></textarea>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sub" id="impClear" type="button" style="flex:1">取り込んだデータを消す</button><button class="btn" id="impBtn" type="button" style="flex:1">取り込む</button></div>
   </section>
   <div style="display:flex;gap:8px"><button class="btn sub" id="setCancel" type="button" style="flex:1">やめる</button><button class="btn" id="setSave" type="button" style="flex:1">保存</button></div>
@@ -714,7 +715,7 @@ function impInfo() {
   var n = slips.filter(function (r) { return r.imported; }).length;
   $("impInfo").textContent = n || clients.length ? "取り込み済み：取引先 " + clients.length + "件、過去の記録 " + n + "件。もう一度取り込む必要はありません。" : "まだ取り込んでいません。";
 }
-function importData(text) {
+function importData(text, quiet) {
   var d;
   try { var t = String(text).trim(); if (t.charAt(0) !== "{") t = decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/")))); d = JSON.parse(t); } catch (e) { toast("取り込めませんでした（文字が欠けていないか確認してください）"); return false; }
   if (!d || (d.v !== 1 && d.v !== 2)) { toast("取り込み用の文字ではありません"); return false; }
@@ -724,17 +725,28 @@ function importData(text) {
     var ex = clientDetail(c.name); if (ex) { for (var k in c) ex[k] = c[k]; } else clients.push(c);
   });
   save("clients.v2", clients);
-  slips = slips.filter(function (r) { return !r.imported; });
+  if (d.mode !== "append") slips = slips.filter(function (r) { return !r.imported; });
+  var base = slips.filter(function (r) { return r.imported; }).length;
   (d.slips || []).forEach(function (x, i) {
     var unit = x.kg && Object.keys(x.kg).length ? "kg" : "個";
-    slips.push({ no: "取込-" + (i + 1), date: x.d, client: x.c, total: x.a, subtotal: x.a, taxAmount: 0, staff: { name: x.s }, kubun: x.k || "", payment: x.p || "",
+    slips.push({ no: "取込-" + (base + i + 1), date: x.d, client: x.c, total: x.a, subtotal: x.a, taxAmount: 0, staff: { name: x.s }, kubun: x.k || "", payment: x.p || "",
       unit: unit, tax: x.tax || "込", pcs: x.pcs || {}, kg: x.kg || {}, lines: [], status: "取込", imported: true });
   });
   save("hist.v1", slips); renderHead(); renderLines();
-  toast("取り込みました：取引先 " + clients.length + "件、過去の記録 " + (d.slips || []).length + "件");
+  if (!quiet) toast("取り込みました：取引先 " + clients.length + "件、過去の記録 " + slips.filter(function (r) { return r.imported; }).length + "件");
   return true;
 }
-$("impBtn").addEventListener("click", function () { if (importData($("impText").value)) { $("impText").value = ""; impInfo(); $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", "); drawMe(); } });
+// 長い文字が途中で切れないよう、取り込み用の文字は何個かに分けてある。空白や改行で区切って、まとめて貼ってもよい
+function importMany(text) {
+  var parts = String(text).split(/[\s]+/).filter(function (x) { return x.length > 20; });
+  if (!parts.length) { toast("取り込み用の文字を貼ってください"); return false; }
+  var ok = 0;
+  for (var i = 0; i < parts.length; i++) { if (importData(parts[i], true)) ok++; else { toast((i + 1) + "番目の文字が途中で切れています。そこから貼り直してください（取り込み済み：" + ok + "個）"); impInfo(); return false; } }
+  var n = slips.filter(function (r) { return r.imported; }).length;
+  toast("取り込みました：取引先 " + clients.length + "件、過去の記録 " + n + "件（" + ok + "個の文字を取り込み）");
+  return true;
+}
+$("impBtn").addEventListener("click", function () { if (importMany($("impText").value)) { $("impText").value = ""; impInfo(); $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", "); drawMe(); } });
 $("impClear").addEventListener("click", function () {
   if (!confirm("取り込んだ取引先と過去の記録を、このスマホから消しますか？（発行した仕切書は残ります）")) return;
   clients = []; save("clients.v2", clients); slips = slips.filter(function (r) { return !r.imported; }); save("hist.v1", slips); impInfo(); renderHead();
