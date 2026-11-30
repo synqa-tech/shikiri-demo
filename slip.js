@@ -48,6 +48,21 @@
     return p.length === 3 ? Number(p[1]) + "/" + Number(p[2]) : "";
   }
 
+  // 受領サインをいただいた日時（会社のスマホの時刻）
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+  function ts12(iso) { var d = iso ? new Date(iso) : null; if (!d || isNaN(d)) return ""; return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + pad2(d.getHours()) + pad2(d.getMinutes()); }
+  function signedLabel(rec) {
+    var t = rec.signedTs || ts12(rec.signedAt);
+    if (!/^\d{12}$/.test(t)) return "";
+    return Number(t.slice(0, 4)) + "年" + Number(t.slice(4, 6)) + "月" + Number(t.slice(6, 8)) + "日" + Number(t.slice(8, 10)) + "時" + Number(t.slice(10, 12)) + "分";
+  }
+  function sigBlock(rec) {
+    if (!rec.sig && !rec.signed) return "";
+    var lab = signedLabel(rec), who = rec.staff && rec.staff.name;
+    var txt = lab ? lab + "に、" + (who ? "担当の" + who + "が" : "") + "受領サインをいただきました。" : "済み";
+    return '<div class="slip-sig"><div class="sg-h">受領サイン</div>' + (rec.sig ? '<img alt="受領サイン" src="' + esc(rec.sig) + '">' : "") + '<div class="sg-t">' + esc(txt) + "</div></div>";
+  }
+
   // 紙の仕切書に近い書式で表示する
   function renderSlip(rec) {
     var t = totals(rec), iss = rec.issuer || {};
@@ -82,8 +97,7 @@
       '<tr class="big"><th>合計（税込）</th><td>' + yen(t.total) + "</td></tr>" +
       "<tr><th>お支払い</th><td>" + esc(rec.payment) + "</td></tr>" +
       "</table>" +
-      (rec.sig ? '<div class="slip-sig"><span>受領サイン</span><img alt="受領サイン" src="' + esc(rec.sig) + '"></div>'
-        : rec.signed ? '<div class="slip-sig"><span>受領サイン</span><em>済（会社控えに保存）</em></div>' : "") +
+      sigBlock(rec) +
       "</div>"
     );
   }
@@ -107,7 +121,7 @@
       rec.unit, rec.tax, [iss.name, iss.addr, iss.tel, iss.reg],
       (rec.lines || []).map(function (l) {
         return [l.kind === "deduct" ? 1 : 0, l.name, l.qty, l.price, l.note || ""];
-      }), rec.sig || rec.signed ? 1 : 0, rec.corrects || ""];
+      }), rec.sig || rec.signed ? 1 : 0, rec.corrects || "", ts12(rec.signedAt) || rec.signedTs || ""];
     return b64urlFromStr(JSON.stringify(a));
   }
   function decode(s) {
@@ -119,7 +133,7 @@
       lines: a[9].map(function (l) {
         return { kind: l[0] ? "deduct" : "item", name: l[1], qty: l[2], price: l[3], note: l[4] };
       }),
-      signed: !!a[10], corrects: a[11] || ""
+      signed: !!a[10], corrects: a[11] || "", signedTs: a[12] || ""
     };
   }
 
