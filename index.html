@@ -92,6 +92,7 @@
   <div class="mbtns noprint">
     <button class="btn sub" id="mClose" type="button">閉じる</button>
     <button class="btn sub" id="mFix" type="button">訂正して再発行</button>
+    <button class="btn sub zoombtn" id="mZoom" type="button">仕切書を拡大して見る（横にずらせます）</button>
     <button class="btn" id="mNext" type="button">次の仕切書へ</button>
   </div>
 </div>
@@ -99,15 +100,18 @@
 <div class="modal" id="setModal">
   <section class="card">
     <h2 style="margin:0 0 4px;font-size:18px">設定（このスマホだけに保存）</h2>
-    <p class="hint" style="margin:0 0 8px">アプリの版：2026-11-30 サイン画面固定・CSV・社長PIN</p>
+    <p class="hint" style="margin:0 0 8px">アプリの版：2026-12-01 紙と同じ様式</p>
     <div class="field"><label>このスマホの担当者</label><div class="fchips" id="meChips"></div></div>
     <div class="field"><label for="sStaff">担当者一覧</label><input id="sStaff" placeholder="例：担当A:A, 担当B:B"></div>
     <p class="hint">「名前:記号」をカンマで区切ります。記号は仕切書No.の先頭に付きます（例：A-20261202-01）。</p>
     <h3 style="font-size:15px;margin:14px 0 6px">発行者の欄</h3>
-    <div class="field"><label for="iName">会社名</label><input id="iName"></div>
+    <div class="field"><label for="iPostal">郵便番号</label><input id="iPostal" placeholder="例：860-0834"></div>
     <div class="field"><label for="iAddr">住所</label><input id="iAddr"></div>
-    <div class="field"><label for="iTel">電話</label><input id="iTel"></div>
-    <div class="field"><label for="iReg">登録番号</label><input id="iReg"></div>
+    <div class="field"><label for="iName">会社名</label><input id="iName"></div>
+    <div class="field"><label for="iTel">TEL</label><input id="iTel"></div>
+    <div class="field"><label for="iMobile">携帯</label><input id="iMobile"></div>
+    <div class="field"><label for="iFax">FAX</label><input id="iFax"></div>
+    <div class="field"><label for="iReg">登録番号</label><input id="iReg" placeholder="T＋13けた"></div>
   </section>
   <section class="card">
     <h3 style="font-size:15px;margin:0 0 6px">データの取り込み（スマホ1台につき最初の1回だけ）</h3>
@@ -139,7 +143,7 @@ var DED_NAMES = ["エレメント相殺", "その他控除"];
 var MAX = { qty: 99999, price: 999999, amount: 9999999 };
 var TG = { kubun: ["回収", "会社持込"], payment: ["現金", "振込"], unit: ["個", "kg"], tax: ["込", "抜"] };
 var TG_LABEL = { kubun: { "回収": "回収", "会社持込": "会社持込" }, payment: { "現金": "現金", "振込": "振込" }, unit: { "個": "個数買い", "kg": "キロ買い" }, tax: { "込": "税込", "抜": "税抜" } };
-var DUMMY_ISSUER = { name: "株式会社サンプル商会（見本）", addr: "〇〇県〇〇市〇〇町1-2-3", tel: "000-000-0000", reg: "T0000000000000" };
+var DUMMY_ISSUER = { postal: "000-0000", addr: "〇〇県〇〇市〇〇町1-2-3", name: "株式会社サンプル商会（見本）", tel: "000-000-0000", mobile: "000-0000-0000", fax: "000-000-0000", reg: "T0000000000000" };
 
 // ---- 保存（このスマホの中だけ） ----
 function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -624,11 +628,18 @@ function openSlip(rec) {
   shown = rec;
   if (rec.supersededBy) $("qr").innerHTML = '<p class="voided">この仕切書は訂正されました（訂正版 No. ' + S.esc(rec.supersededBy) + "）</p>";
   else { var qr = qrcode(0, "L"); qr.addData(slipUrl(rec)); qr.make(); $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }
-  $("slipView").innerHTML = S.renderSlip(rec);
+  $("slipView").innerHTML = S.renderSlip(rec) + S.renderMeta(rec, true);
   $("mFix").hidden = !!rec.supersededBy || !!rec.imported;
-  $("modal").classList.add("open"); $("modal").scrollTop = 0;
+  $("mZoom").textContent = "仕切書を拡大して見る（横にずらせます）";
+  $("modal").classList.add("open"); $("modal").scrollTop = 0; S.fit($("slipView"));
 }
+window.addEventListener("resize", function () { S.fit($("slipView")); });
 $("mClose").addEventListener("click", function () { $("modal").classList.remove("open"); });
+$("mZoom").addEventListener("click", function () {
+  var w = $("slipView").querySelector(".slipwrap"); if (!w) return;
+  var on = w.getAttribute("data-zoom") === "1"; if (on) w.removeAttribute("data-zoom"); else w.setAttribute("data-zoom", "1");
+  $("mZoom").textContent = on ? "仕切書を拡大して見る（横にずらせます）" : "全体を縮めて見る"; S.fit($("slipView"));
+});
 $("mNext").addEventListener("click", function () { $("modal").classList.remove("open"); showPage("in"); });
 $("mFix").addEventListener("click", function () { // 訂正：発行済みは変えず、中身を入力画面に戻して新しい番号で再発行する
   var r = shown; if (!r) return;
@@ -721,7 +732,7 @@ function drawMe() {
 function openSettings() {
   $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", ");
   drawMe(); impInfo();
-  $("iName").value = settings.issuer.name; $("iAddr").value = settings.issuer.addr; $("iTel").value = settings.issuer.tel; $("iReg").value = settings.issuer.reg;
+  var is = settings.issuer; $("iPostal").value = is.postal || ""; $("iAddr").value = is.addr || ""; $("iName").value = is.name || ""; $("iTel").value = is.tel || ""; $("iMobile").value = is.mobile || ""; $("iFax").value = is.fax || ""; $("iReg").value = is.reg || "";
   $("setModal").classList.add("open");
 }
 $("btnSet").addEventListener("click", function () { closeKp(); needBoss(openSettings); });
@@ -733,7 +744,7 @@ $("setSave").addEventListener("click", function () {
   if (!list.length) { toast("担当者を1人以上入れてください"); return; }
   settings.staffList = list;
   if (!list.some(function (s) { return s.name === settings.me; })) settings.me = list[0].name;
-  settings.issuer = { name: $("iName").value.trim(), addr: $("iAddr").value.trim(), tel: $("iTel").value.trim(), reg: $("iReg").value.trim() };
+  settings.issuer = { postal: $("iPostal").value.trim(), addr: $("iAddr").value.trim(), name: $("iName").value.trim(), tel: $("iTel").value.trim(), mobile: $("iMobile").value.trim(), fax: $("iFax").value.trim(), reg: $("iReg").value.trim() };
   save("set.v1", settings); $("setModal").classList.remove("open"); renderHead();
 });
 
@@ -764,6 +775,11 @@ function importData(text, quiet) {
       settings.noteSeeds[nk.slice(0, 40)] = d.notes[nk].filter(function (x) { return typeof x === "string" && x; }).slice(0, 40).map(function (x) { return x.slice(0, 40); });
     });
     save("set.v1", settings);
+  }
+  if (d.issuer && typeof d.issuer === "object" && !Array.isArray(d.issuer)) {
+    var ii = d.issuer, ni = {};
+    [["postal", 20], ["addr", 120], ["name", 80], ["tel", 40], ["mobile", 40], ["fax", 40], ["reg", 20]].forEach(function (f) { ni[f[0]] = strv(ii[f[0]], f[1]); });
+    if (ni.name) { settings.issuer = ni; save("set.v1", settings); }
   }
   if (Array.isArray(d.staff)) {
     var sl = d.staff.filter(function (x) { return x && typeof x === "object" && strv(x.name, 20); }).slice(0, 10).map(function (x) { var n = strv(x.name, 20); return { name: n, code: (strv(x.code, 4) || n.slice(0, 1)).toUpperCase() }; });

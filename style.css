@@ -321,3 +321,111 @@ body.app input,body.app textarea{-webkit-user-select:text;user-select:text;-webk
 .pk button{min-height:56px;border:0;border-radius:10px;background:var(--bg);font-size:24px}
 .pk button:active{background:var(--main2)}
 .sigbox,.sigbox canvas{border-radius:0}
+
+/* ===== 紙の仕切書と同じ様式（幅560pxで作り、JSで縮める） ===== */
+.slipwrap{width:100%;overflow:hidden;background:#fff}
+.paper{width:560px;background:#fff;color:#1c3f94;font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;padding:14px 16px 14px;position:relative}
+.paper b{font-weight:500}
+.pp-head{display:flex;align-items:flex-end;gap:10px;height:44px}
+.pp-title{flex:none;width:150px;border-bottom:1px solid #1c3f94;padding-bottom:2px}
+.pp-title .t1{font-size:24px;letter-spacing:.12em;display:block;line-height:1}
+.pp-title .t2{font-size:11px;display:block;margin-top:3px}
+.pp-date{flex:1;border-bottom:1px solid #1c3f94;text-align:center;font-size:14px;padding-bottom:3px;white-space:nowrap}
+.pp-date b{font-size:17px;margin:0 2px}
+.pp-no{flex:none;width:150px;border-bottom:1px solid #1c3f94;font-size:13px;padding-bottom:3px;white-space:nowrap;overflow:hidden}
+.pp-no .slip-no{font-size:14px}
+.pp-mid{display:flex;margin-top:8px;min-height:92px}
+.pp-to{flex:0 0 262px;align-self:flex-end;border-bottom:1px solid #1c3f94;display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:2px;margin-bottom:10px}
+.pp-to .slip-client{font-size:20px;padding-left:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:215px;color:#14213d}
+.pp-to .sama{font-size:19px}
+.pp-iss{flex:1;text-align:right;line-height:1.35;padding-left:6px}
+.pp-iss .i1{font-size:12px}
+.pp-iss .i2{font-size:19px;letter-spacing:.02em;line-height:1.25}
+.pp-iss .i3,.pp-iss .i4{font-size:12.5px}
+.pp-lead{display:flex;justify-content:space-between;font-size:14px;border-bottom:2px solid #1c3f94;padding:2px 0 3px}
+.pp-lead span:last-child{margin-right:230px}
+.pp-sum{display:flex;border-bottom:1px solid #1c3f94;min-height:42px}
+.pp-total{flex:1;display:flex;align-items:center;gap:10px;padding-left:2px;border-right:1px solid #1c3f94}
+.pp-total .lb{font-size:17px}
+.pp-total b{font-size:22px;margin-left:auto;padding-right:10px;font-variant-numeric:tabular-nums;color:#14213d}
+.pp-rate{flex:0 0 78px;border-right:1px solid #1c3f94;position:relative;padding:3px 4px}
+.pp-rate .lb{font-size:11px;display:block}
+.pp-rate b{position:absolute;right:20px;bottom:4px;font-size:16px;color:#14213d}
+.pp-rate .pc{position:absolute;right:5px;bottom:4px;font-size:13px}
+.pp-tax{flex:0 0 150px;padding:3px 6px;position:relative}
+.pp-tax .lb{font-size:11px;display:block}
+.pp-tax b{position:absolute;right:8px;bottom:4px;font-size:16px;color:#14213d;font-variant-numeric:tabular-nums}
+.pp-t{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:0}
+.pp-t col.c-mo,.pp-t col.c-da{width:18px}
+.pp-t col.c-nm{width:120px}
+.pp-t col.c-q{width:54px}
+.pp-t col.c-pr{width:60px}
+.pp-t col.c-g{width:22px}
+.pp-t col.c-note{width:92px}
+.pp-t th{font-weight:500;font-size:12.5px;padding:3px 0;border:1px solid #1c3f94;border-top:2px solid #1c3f94;border-bottom:2px solid #1c3f94;white-space:nowrap}
+.pp-t td{border:0;border-left:1px solid #1c3f94;border-bottom:1px solid #8fa3d4;height:31px;padding:0 2px;font-size:13px;color:#14213d;overflow:hidden;white-space:nowrap}
+.pp-t tr td:last-child{border-right:1px solid #1c3f94}
+.pp-t td.mo,.pp-t td.da{text-align:center;padding:0;font-size:12px}
+.pp-t td.nm{position:relative;text-align:left;padding-left:12px;font-size:13px}
+.pp-t td.nm i{position:absolute;left:2px;top:1px;font-size:9px;font-style:normal;color:#1c3f94}
+.pp-t td.nm.ded{color:#b42318}
+.pp-t td.q,.pp-t td.pr{text-align:right}
+.pp-t td.g{text-align:center;padding:0;font-size:15px;border-left:1px solid #1c3f94;font-variant-numeric:tabular-nums}
+.pp-t td.g3,.pp-t td.g6{border-left:1px solid #1c3f94}
+.pp-t td.g.neg{color:#b42318}
+.pp-t td.slip-note{font-size:11.5px;text-align:left;border-left:1px solid #1c3f94}
+.pp-t tfoot td{border-top:2px solid #1c3f94;border-bottom:2px solid #1c3f94;height:34px}
+.pp-t td.sumlb{font-size:17px;letter-spacing:.3em;text-align:center;border-left:1px solid #1c3f94}
+.circ{display:inline-block;border:1px solid #1c3f94;border-radius:50%;padding:0 3px;line-height:1.25}
+.meta-corr{margin-top:8px;color:#b42318;font-weight:700;font-size:14px}
+.meta-co{margin-top:6px;font-size:12px;color:#5d6874}
+@media print{.paper{width:100%}}
+/* 様式の微調整：表の幅をそろえる */
+.pp-t col.c-mo,.pp-t col.c-da{width:16px}
+.pp-t col.c-nm{width:112px}
+.pp-t col.c-q{width:50px}
+.pp-t col.c-pr{width:56px}
+.pp-t col.c-g{width:20px}
+.pp-t col.c-note{width:98px}
+.paper .slip-client{font-weight:500;border-bottom:0;padding:0 0 0 4px;font-size:20px}
+.paper .slip-no{font-size:14px}
+.pp-t td.g3,.pp-t td.g6{border-left:2px solid #1c3f94}
+.pp-t td.g:first-of-type{border-left:1px solid #1c3f94}
+
+/* ===== 紙の見本との突き合わせ（評価12回目） ===== */
+.pp-head{display:flex;align-items:flex-start;gap:10px;height:58px}
+.pp-tl{flex:0 0 150px}
+.pp-tl .t1{display:block;font-size:24px;letter-spacing:.12em;line-height:30px;border-bottom:1px solid #1c3f94}
+.pp-tl .t2{display:block;font-size:11px;margin-top:3px}
+.pp-title{display:none}
+.pp-date{flex:1;height:30px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #1c3f94;font-size:14px;padding-bottom:3px;white-space:nowrap}
+.pp-no{flex:0 0 150px;height:30px;display:flex;align-items:flex-end;border-bottom:1px solid #1c3f94;font-size:13px;padding-bottom:3px;white-space:nowrap;overflow:hidden}
+.pp-to .slip-client{display:block;flex:1;min-width:0;max-width:none;overflow:hidden;white-space:nowrap;text-overflow:clip}
+.pp-iss div{white-space:nowrap}
+.pp-total{flex:0 0 338px}
+.pp-rate{flex:0 0 63px}
+.pp-tax{flex:1}
+.pp-t col.c-mo{width:19px}.pp-t col.c-da{width:21px}.pp-t col.c-nm{width:150px}.pp-t col.c-q{width:54px}.pp-t col.c-pr{width:54px}
+.pp-t col.c-g0{width:22px}.pp-t col.c-g1{width:17px}.pp-t col.c-g2{width:17px}.pp-t col.c-g3{width:18px}.pp-t col.c-g4{width:17px}
+.pp-t col.c-g5{width:18px}.pp-t col.c-g6{width:18px}.pp-t col.c-g7{width:18px}.pp-t col.c-g8{width:33px}
+.pp-t col.c-note{width:52px}
+.pp-t td.g,.pp-t td.g3,.pp-t td.g6{border-left:1px solid #1c3f94}
+.pp-t td.tk{border-right:2px solid #1c3f94}
+.pp-t td.gx{text-align:right;padding-right:8px;font-size:14px}
+.pp-t td.q,.pp-t td.pr,.pp-t td.nm,.pp-t td.slip-note{overflow:hidden}
+.pp-t td.q .tx,.pp-t td.pr .tx{white-space:nowrap;text-align:right}
+.pp-t td.nm .tx{word-break:break-all}
+.tx{max-height:29px;overflow:hidden;line-height:1.1}
+.pp-t td.slip-note .tx{font-size:11px;word-break:break-all}
+.pp-t td.slip-note{padding:0 2px}
+.zoombtn{grid-column:1 / -1}
+@media print{.paper{width:560px!important;transform:none!important;zoom:1.35}.slipwrap{height:auto!important;overflow:visible!important}.noprint{display:none!important}}
+.pp-t td.nm .tx,.pp-t td.slip-note .tx{white-space:normal}
+.pp-to{min-width:0;width:262px;overflow:hidden}.pp-iss{min-width:0}
+
+/* 評価13回目：印刷の大きさ、取引先名は2行まで折り返す、Noの高さ */
+@page{margin:10mm}
+@media print{.paper{width:560px!important;transform:none!important;zoom:1.2!important}.slipwrap{height:auto!important;overflow:visible!important}}
+.paper .slip-client{white-space:normal;word-break:break-all;line-height:1.15;overflow:hidden}
+.pp-to{align-items:flex-end}
+.pp-no,.pp-no .slip-no{font-size:14px;line-height:1}

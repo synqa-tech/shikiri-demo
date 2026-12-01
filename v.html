@@ -28,7 +28,7 @@
     var h = location.hash.slice(1);
     if (!h) throw new Error("no data");
     rec = Slip.decode(h);
-    out.innerHTML = Slip.renderSlip(rec);
+    out.innerHTML = Slip.renderSlip(rec) + Slip.renderMeta(rec, false); Slip.fit(out); window.addEventListener("resize", function () { Slip.fit(out); });
     document.title = "仕切書 " + rec.no;
     document.getElementById("saveBox").hidden = false;
   } catch (e) {
@@ -40,7 +40,7 @@
   var btn = document.getElementById("btnSave"), hint = document.getElementById("saveHint");
   btn.addEventListener("click", function () {
     btn.disabled = true; btn.textContent = "画像を作っています…";
-    html2canvas(out.querySelector(".slip"), { scale: 2, backgroundColor: "#ffffff" }).then(function (canvas) {
+    html2canvas(out.querySelector(".paper"), { scale: 2, backgroundColor: "#ffffff", onclone: function (doc) { var p = doc.querySelector(".paper"); if (p) p.style.transform = "none"; var w = doc.querySelector(".slipwrap"); if (w) w.style.height = "auto"; } }).then(function (canvas) {
       canvas.toBlob(function (blob) {
         var name = "仕切書_" + rec.no + ".png";
         var file = new File([blob], name, { type: "image/png" });
