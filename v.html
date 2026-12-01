@@ -35,16 +35,27 @@
     out.innerHTML = '<div class="card">仕切書を表示できませんでした。担当者にもう一度QRを出してもらってください。</div>';
     return;
   }
-  // 明細を画像にして、スマホの共有メニューから「画像を保存」できるようにする。
+  // 明細を画像にして保存する。
+  // Androidの共有メニューには「画像を保存」が出ないので、Androidは直接ダウンロードする。
+  // iPhoneは共有メニューから「画像を保存」を選んでもらう。
   // 何も押さずに勝手に保存することは、ブラウザの決まりでできない。
   var btn = document.getElementById("btnSave"), hint = document.getElementById("saveHint");
+  var isAndroid = /Android/i.test(navigator.userAgent);
+  if (isAndroid) hint.textContent = "押すと、そのままダウンロード保存されます。写真アプリの「ダウンロード」に入ります。";
   btn.addEventListener("click", function () {
     btn.disabled = true; btn.textContent = "画像を作っています…";
     html2canvas(out.querySelector(".paper"), { scale: 2, backgroundColor: "#ffffff", onclone: function (doc) { var p = doc.querySelector(".paper"); if (p) p.style.transform = "none"; var w = doc.querySelector(".slipwrap"); if (w) w.style.height = "auto"; } }).then(function (canvas) {
       canvas.toBlob(function (blob) {
         var name = "仕切書_" + rec.no + ".png";
-        var file = new File([blob], name, { type: "image/png" });
         btn.disabled = false; btn.textContent = "画像で保存する";
+        if (isAndroid) {
+          var durl = URL.createObjectURL(blob);
+          var da = document.createElement("a"); da.href = durl; da.download = name; document.body.appendChild(da); da.click(); da.remove();
+          setTimeout(function () { URL.revokeObjectURL(durl); }, 4000);
+          hint.textContent = "保存しました。写真アプリの「ダウンロード」か、ダウンロードフォルダを見てください。";
+          return;
+        }
+        var file = new File([blob], name, { type: "image/png" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file], title: "仕切書 " + rec.no }).catch(function () {});
         } else {
