@@ -299,3 +299,25 @@ input::placeholder,textarea::placeholder{color:#6b7580;-webkit-text-fill-color:#
 .slip-sig .sg-h{font-size:12px;color:#5d6874}
 .slip-sig .sg-t{font-size:13px;margin-top:4px;line-height:1.5}
 .slip-sig img{display:block;margin-top:4px}
+
+/* 11/30：サイン画面を動かさない・文字を選べなくする */
+body.app,body.app *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.app input,body.app textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#sigSheet .sheet{touch-action:none;overflow:hidden;overscroll-behavior:none}
+#sigSheet .bt button{touch-action:manipulation}
+.sigbox{border:0;outline:2px dashed #9aa5b1;outline-offset:-2px;touch-action:none;-webkit-user-select:none;user-select:none}
+.sigbox canvas{touch-action:none;border-radius:10px}
+.sigline{top:auto}
+/* 取引先の行・表示名 */
+.crow{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.crow .citem{flex:1;min-width:0;border-bottom:0}
+.calias{flex:none;width:64px;border:0;background:var(--bg);color:var(--sub);font-size:12px;border-left:1px solid var(--line)}
+/* CSV・取り込みファイル・PIN */
+.csvrow{padding:0 6px 8px}
+.csvrow .btn{width:100%}
+.impfile .btn{width:100%}
+.pdots{font-size:30px;letter-spacing:10px;text-align:center;margin:6px 0 10px;color:var(--main)}
+.pk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.pk button{min-height:56px;border:0;border-radius:10px;background:var(--bg);font-size:24px}
+.pk button:active{background:var(--main2)}
+.sigbox,.sigbox canvas{border-radius:0}

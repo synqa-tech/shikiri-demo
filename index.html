@@ -58,6 +58,7 @@
       <div class="frow" id="rangeRow" hidden><span>日付</span><div class="range"><input id="fFrom" type="date"> 〜 <input id="fTo" type="date"></div></div>
     </section>
     <div class="fsum" id="fsum"></div>
+    <div class="csvrow"><button class="btn sub" id="csvBtn" type="button">CSVで書き出す（いまの絞り込みの分）</button></div>
     <section class="card"><div id="list"></div></section>
     <p class="hint">「未送信」は管理サイトができたら送る予定のデータ、「取込」は過去の記録を取り込んだもの、「訂正済み」は訂正版が出たもとの仕切書です（合計には入れません）。どれも、このスマホの中だけにあります。</p>
   </div>
@@ -80,7 +81,7 @@
 <!-- 受領サイン（QRを出す前に、お客様に指で書いてもらう） -->
 <div class="sheet-bg" id="sigSheet" hidden><div class="sheet">
   <h2>受領のサイン</h2>
-  <p class="hint" id="sigLead">お客様に、名字をカタカナで指で書いてもらってください。</p>
+  <p class="hint" id="sigLead"></p>
   <div class="sigbox"><canvas id="sigCv"></canvas><span class="sigline">ここに書く</span></div>
   <div class="bt"><button type="button" class="btn sub" id="sigCancel">やめる</button><button type="button" class="btn sub" id="sigClear">書き直す</button><button type="button" class="btn" id="sigOk">このサインでOK</button></div>
 </div></div>
@@ -98,7 +99,7 @@
 <div class="modal" id="setModal">
   <section class="card">
     <h2 style="margin:0 0 4px;font-size:18px">設定（このスマホだけに保存）</h2>
-    <p class="hint" style="margin:0 0 8px">アプリの版：2026-11-30 サイン日時表示</p>
+    <p class="hint" style="margin:0 0 8px">アプリの版：2026-11-30 サイン画面固定・CSV・社長PIN</p>
     <div class="field"><label>このスマホの担当者</label><div class="fchips" id="meChips"></div></div>
     <div class="field"><label for="sStaff">担当者一覧</label><input id="sStaff" placeholder="例：担当A:A, 担当B:B"></div>
     <p class="hint">「名前:記号」をカンマで区切ります。記号は仕切書No.の先頭に付きます（例：A-20261202-01）。</p>
@@ -112,8 +113,16 @@
     <h3 style="font-size:15px;margin:0 0 6px">データの取り込み（スマホ1台につき最初の1回だけ）</h3>
     <p class="hint" id="impInfo"></p>
     <p class="hint">取り込み用の文字が何個かに分かれている時は、1個ずつ貼って「取り込む」を押すか、全部を続けて貼ってもかまいません（1番目から順に）。</p>
-    <textarea id="impText" rows="4" placeholder="渡された取り込み用の文字を貼り付け"></textarea>
-    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sub" id="impClear" type="button" style="flex:1">取り込んだデータを消す</button><button class="btn" id="impBtn" type="button" style="flex:1">取り込む</button></div>
+    <div class="impfile"><input type="file" id="impFile" accept=".txt,.json,text/plain,application/json" hidden><button class="btn" id="impFileBtn" type="button">ファイルを選んで取り込む（おすすめ）</button></div>
+    <p class="hint">渡された取り込み用のファイルを、スマホの「ファイル」アプリに保存してから、ここで選びます。貼り付けより確実です。</p>
+    <textarea id="impText" rows="3" placeholder="（貼り付けて取り込む場合）渡された取り込み用の文字"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sub" id="impClear" type="button" style="flex:1">取り込んだデータを消す</button><button class="btn" id="impBtn" type="button" style="flex:1">貼り付けて取り込む</button></div>
+    <p class="hint">データはこのスマホのこのブラウザの中に残ります。Safariの「プライベート」で開いている時や、ホーム画面のアイコンとSafariを行き来する時は、保存場所が別になるので、取り込んだデータが見えなくなります。いつも同じ開き方で使ってください。</p>
+  </section>
+  <section class="card">
+    <h3 style="font-size:15px;margin:0 0 6px">社長のPIN</h3>
+    <p class="hint">設定を開く時と、取引先の「表示名」を変える時に、4けたのPINを聞きます。このPINはスマホの中だけの簡易な鍵です。本番では、サーバーのログインに置き換えます。</p>
+    <button class="btn sub" id="pinChange" type="button" style="width:100%">社長のPINを変える</button>
   </section>
   <div style="display:flex;gap:8px"><button class="btn sub" id="setCancel" type="button" style="flex:1">やめる</button><button class="btn" id="setSave" type="button" style="flex:1">保存</button></div>
 </div>
@@ -197,12 +206,15 @@ function allClients() {
   clients.forEach(function (c) { if (!seen[c.name]) { seen[c.name] = 1; out.push(c.name); } });
   return out;
 }
-function searchClients(q) { var nq = norm(q), all = allClients(); return nq ? all.filter(function (n) { return norm(n).indexOf(nq) >= 0; }) : all; }
+function searchClients(q) {
+  var nq = norm(q), all = allClients();
+  return nq ? all.filter(function (n) { var c = clientDetail(n); return norm(n).indexOf(nq) >= 0 || (c && c.alias && norm(c.alias).indexOf(nq) >= 0); }) : all;
+}
 
 // ---- 単価の候補：根拠のある値だけ（その取引先の過去の単価と、全体でよく使う単価） ----
 function recPrice(r, unit, name) {
   if (r.unit !== unit) return 0;
-  if (r.imported) { var m = unit === "kg" ? r.kg : r.pcs; return m && m[name] ? m[name] : 0; }
+  if (r.imported) { var m = unit === "kg" ? r.kg : r.pcs; return m && m[name] ? S.num(m[name]) : 0; }
   for (var j = 0; j < (r.lines || []).length; j++) if (r.lines[j].kind === "item" && r.lines[j].name === name) return S.num(r.lines[j].price);
   return 0;
 }
@@ -347,8 +359,8 @@ function renderChips() {
       (draft.unit === "kg" ? "" : [1, 2, 3, 4, 5, 10].map(function (n) { return '<button type="button" data-set="' + n + '">' + n + "</button>"; }).join(""));
   } else if (l.kind === "item") {
     var c = priceCands(l.name);
-    chips = c.mine.map(function (p, i) { return '<button type="button" class="prev" data-set="' + p + '"><small>' + (i ? "以前" : "前回") + "</small>" + fmtNum(p) + "</button>"; }).join("") +
-      c.common.map(function (p) { return '<button type="button" data-set="' + p + '"><small>よく使う</small>' + fmtNum(p) + "</button>"; }).join("");
+    chips = c.mine.map(function (p, i) { return '<button type="button" class="prev" data-set="' + S.esc(String(p)) + '"><small>' + (i ? "以前" : "前回") + "</small>" + fmtNum(p) + "</button>"; }).join("") +
+      c.common.map(function (p) { return '<button type="button" data-set="' + S.esc(String(p)) + '"><small>よく使う</small>' + fmtNum(p) + "</button>"; }).join("");
     if (!chips) chips = '<span class="msg">この品目の単価の記録がありません。数字を打ってください</span>';
   }
   $("kpNote").hidden = l.kind !== "item"; $("kpNote").textContent = l.note ? "摘要✓" : "＋摘要";
@@ -392,9 +404,20 @@ $("kpKeys").addEventListener("click", function (e) {
   fresh = false;
   commit(); renderStrip();
 });
+// 摘要の候補：買取表の型式 ＋ 過去に使った摘要（同じ品目を優先）＋ 渡された候補。押すだけで入る
+var KATA = { SS: ["A19", "B17"], S: ["B19", "B20"], SM: ["B24", "D20"], MS: ["D23"], M: ["D26"], ML: ["D31"], LS: ["E41"], L: ["F51"], LL: ["G52"], LLL: ["H52"] };
+function noteCands(name) {
+  var cnt = {}, order = [];
+  function add(t, w) { if (!t) return; if (cnt[t] == null) { cnt[t] = 0; order.push(t); } cnt[t] += w; }
+  live().forEach(function (r) { (r.lines || []).forEach(function (l) { if (l.kind === "item" && l.note) add(l.note, l.name === name ? 3 : 1); }); });
+  var hist = order.slice().sort(function (a, b) { return cnt[b] - cnt[a]; });
+  var seeds = settings.noteSeeds || {}, out = [];
+  (KATA[name] || []).concat(seeds[name] || [], hist, seeds._all || []).forEach(function (t) { if (out.indexOf(t) < 0) out.push(t); });
+  return out.slice(0, 12);
+}
+function noteSheet(ln) { sheet(ln.name + " の摘要（候補を押すだけでOK）", noteCands(ln.name), ln.note, "候補に無い時だけ、ここに入力", function (v) { ln.note = v; persist(); renderLines(); }); }
 $("kpNote").addEventListener("click", function () {
-  if (!act) return; var ln = rowById(act.id); closeKp();
-  sheet(ln.name + " の摘要（型式など）", [], ln.note, "例：B19", function (v) { ln.note = v; persist(); renderLines(); });
+  if (!act) return; var ln = rowById(act.id); closeKp(); noteSheet(ln);
 });
 $("kpChips").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b || !act) return;
@@ -418,7 +441,7 @@ function sheet(title, opts, inputVal, placeholder, onDone) {
   var root = $("sheetRoot");
   root.innerHTML = '<div class="sheet-bg up" id="sbg"><div class="sheet"><h2>' + S.esc(title) + "</h2>" +
     '<div class="sin"><input id="sIn" placeholder="' + S.esc(placeholder) + '" value="' + S.esc(inputVal || "") + '" enterkeyhint="done"><button type="button" class="btn" id="sOk">決定</button></div>' +
-    (opts.length ? '<p class="hint">または選ぶ</p><div class="opts">' + opts.slice(0, 6).map(function (o) { return '<button type="button" data-o="' + S.esc(o) + '">' + S.esc(o) + "</button>"; }).join("") + "</div>" : "") +
+    (opts.length ? '<p class="hint">または選ぶ</p><div class="opts">' + opts.slice(0, 12).map(function (o) { return '<button type="button" data-o="' + S.esc(o) + '">' + S.esc(o) + "</button>"; }).join("") + "</div>" : "") +
     '<div class="bt"><button type="button" class="btn sub" id="sNo">やめる</button></div></div></div>';
   if (!opts.length) setTimeout(function () { var i = $("sIn"); if (i) i.focus(); }, 50);
   function done(v) { root.innerHTML = ""; if (v != null) onDone(v); }
@@ -440,7 +463,7 @@ function pickClient(v) {
   }
   persist(); renderHead(); renderLines();
 }
-function clientSheet() {
+function clientSheet(q0) {
   var root = $("sheetRoot");
   root.innerHTML = '<div class="sheet-bg up" id="sbg"><div class="sheet"><h2>取引先</h2>' +
     '<div class="sin"><input id="sIn" type="search" placeholder="名前の一部で検索・新しい名前を入力" autocomplete="off" enterkeyhint="done"><button type="button" class="btn sub" id="sNo">やめる</button></div>' +
@@ -449,16 +472,18 @@ function clientSheet() {
     var q = $("sIn").value.trim(), res = searchClients(q).slice(0, 40);
     var html = res.map(function (n) {
       var st = clientStats(n), d = clientDetail(n);
-      return '<button type="button" class="citem" data-c="' + S.esc(n) + '"><b>' + S.esc(n) + "</b><small>" +
+      return '<div class="crow"><button type="button" class="citem" data-c="' + S.esc(n) + '"><b>' + S.esc(n) + "</b><small>" +
         (st.count ? "前回 " + md(st.last.date) + "・" + S.esc(st.last.staff && st.last.staff.name || "") + "　" + st.count + "件 " + S.yen(st.total) : "まだ取引なし") + "</small>" +
-        (d && d.address ? '<small class="addr">' + S.esc(d.address) + (d.tel ? "　" + S.esc(d.tel) : "") + (d.confidence && d.confidence !== "高" ? '　<span class="chk">要確認</span>' : "") + "</small>" : "") + "</button>";
+        (d && d.address ? '<small class="addr">' + S.esc(d.address) + (d.tel ? "　" + S.esc(d.tel) : "") + (d.confidence && d.confidence !== "高" ? '　<span class="chk">要確認</span>' : "") + "</small>" : "") +
+        (d && d.alias ? '<small class="addr">仕切書に出す名前：' + S.esc(d.alias) + "</small>" : "") + '</button><button type="button" class="calias" data-alias="' + S.esc(n) + '" aria-label="仕切書に出す名前を設定">表示名</button></div>';
     }).join("");
     var same = q && allClients().some(function (n) { return norm(n) === norm(q); });
-    if (q && norm(q) && !same) html = '<button type="button" class="citem new" data-c="' + S.esc(q) + '"><b>＋「' + S.esc(q) + '」で入れる</b><small>新しい取引先</small></button>' + html;
+    if (q && norm(q) && !same) { var nb = '<button type="button" class="citem new" data-c="' + S.esc(q) + '"><b>＋「' + S.esc(q) + '」で新しい取引先にする</b><small>上の候補に無い時だけ</small></button>'; html = res.length ? html + nb : nb; }
     if (!html) html = '<p class="hint">取引先がまだありません。上に名前を入力してください。</p>';
     $("cres").innerHTML = html;
   }
   function done(v) { root.innerHTML = ""; if (v != null) pickClient(v); }
+  if (q0) $("sIn").value = q0;
   draw();
   if (!allClients().length) setTimeout(function () { var i = $("sIn"); if (i) i.focus(); }, 50);
   $("sIn").addEventListener("input", draw);
@@ -469,6 +494,7 @@ function clientSheet() {
     if (same) done(same); else if (res.length === 1) done(res[0]); else if (!res.length) done(v); else toast("候補が" + res.length + "件あります。下から選んでください");
   });
   $("sbg").addEventListener("click", function (e) {
+    var al = e.target.closest("[data-alias]"); if (al) { aliasEdit(al.dataset.alias, $("sIn").value); return; }
     var c = e.target.closest("[data-c]"); if (c) { done(c.dataset.c); return; }
     if (e.target.id === "sNo" || e.target.id === "sbg") done(null);
   });
@@ -550,7 +576,7 @@ $("btnIssue").addEventListener("click", function () {
 var cv = $("sigCv"), cx = null, drawn = false, drawing = false;
 function openSig() {
   $("sigSheet").hidden = false;
-  $("sigLead").textContent = draft.client + " 様（合計 " + S.yen(totalsOf(draft).total) + "）。名字をカタカナで、指で書いてもらってください。";
+  $("sigLead").textContent = draft.client + " 様（合計 " + S.yen(totalsOf(draft).total) + "）。お名前（名字だけでかまいません）を、ひらがな・カタカナ・漢字のどれでも、指で書いてもらってください。";
   var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   cx = cv.getContext("2d"); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.lineWidth = 3; cx.lineCap = "round"; cx.lineJoin = "round"; cx.strokeStyle = "#111";
@@ -578,7 +604,7 @@ function finishIssue(sig) {
     no = base + "-訂" + k;
   } else no = nextNo(draft.date);
   var rec = {
-    no: no, createdAt: new Date().toISOString(), date: draft.date, client: draft.client.trim(),
+    no: no, createdAt: new Date().toISOString(), date: draft.date, client: draft.client.trim(), clientShown: (clientDetail(draft.client.trim()) || {}).alias || "",
     staff: { code: meStaff().code, name: meStaff().name }, kubun: draft.kubun, payment: draft.payment, unit: draft.unit, tax: draft.tax,
     issuer: settings.issuer,
     lines: lines.map(function (l) { return { kind: l.kind, name: l.name, qty: l.kind === "deduct" ? "" : S.num(l.qty), price: S.num(l.price), note: l.note || "" }; }),
@@ -659,7 +685,7 @@ function renderList() {
   $("list").innerHTML = rows.length ? rows.slice(0, 300).map(function (x) {
     var r = x.r;
     return '<div class="item' + (r.supersededBy ? " void" : "") + '" data-i="' + x.i + '"><div><b>' + S.esc(r.client) + "</b><small>" + S.esc(r.date.replace(/-/g, "/")) + "　" + S.esc(r.staff && r.staff.name || "") +
-      "　" + S.esc(r.kubun || "区分なし") + "・" + S.esc(r.payment || "支払不明") + (r.no && !r.imported ? "　" + S.esc(r.no) : "") + "</small></div>" +
+      "　" + S.esc(r.kubun || "区分なし") + "・" + S.esc(r.payment || "支払不明") + (r.no && !r.imported ? "　" + S.esc(r.no) : "") + (r.clientShown ? "　表示名：" + S.esc(r.clientShown) : "") + "</small></div>" +
       '<div class="r" style="flex:none"><b>' + S.yen(r.total) + '</b><br><span class="badge' + (r.imported ? " imp" : r.supersededBy ? " vd" : "") + '">' + S.esc(r.status) + "</span></div></div>";
   }).join("") : '<div class="empty">条件に合う記録がありません</div>';
 }
@@ -692,13 +718,13 @@ function parseStaff(t) {
 function drawMe() {
   $("meChips").innerHTML = parseStaff($("sStaff").value).map(function (s) { return '<button type="button" data-v="' + S.esc(s.name) + '"' + (s.name === settings.me ? ' class="on"' : "") + ">" + S.esc(s.name) + "</button>"; }).join("");
 }
-$("btnSet").addEventListener("click", function () {
-  closeKp();
+function openSettings() {
   $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", ");
   drawMe(); impInfo();
   $("iName").value = settings.issuer.name; $("iAddr").value = settings.issuer.addr; $("iTel").value = settings.issuer.tel; $("iReg").value = settings.issuer.reg;
   $("setModal").classList.add("open");
-});
+}
+$("btnSet").addEventListener("click", function () { closeKp(); needBoss(openSettings); });
 $("sStaff").addEventListener("input", drawMe);
 $("meChips").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; settings.me = b.dataset.v; drawMe(); });
 $("setCancel").addEventListener("click", function () { $("setModal").classList.remove("open"); });
@@ -716,22 +742,52 @@ function impInfo() {
   var n = slips.filter(function (r) { return r.imported; }).length;
   $("impInfo").textContent = n || clients.length ? "取り込み済み：取引先 " + clients.length + "件、過去の記録 " + n + "件。もう一度取り込む必要はありません。" : "まだ取り込んでいません。";
 }
+function strv(x, max) { return typeof x === "string" ? x.slice(0, max || 200) : ""; }
+function numMap(o) {
+  var out = {};
+  if (o && typeof o === "object" && !Array.isArray(o)) Object.keys(o).slice(0, 40).forEach(function (k) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+    var v = Number(o[k]); if (isFinite(v) && v >= 0 && v < 1e7) out[k.slice(0, 40)] = v;
+  });
+  return out;
+}
+var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function importData(text, quiet) {
   var d;
   try { var t = String(text).trim(); if (t.charAt(0) !== "{") t = decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/")))); d = JSON.parse(t); } catch (e) { toast("取り込めませんでした（文字が欠けていないか確認してください）"); return false; }
-  if (!d || (d.v !== 1 && d.v !== 2)) { toast("取り込み用の文字ではありません"); return false; }
-  if (d.staff && d.staff.length) { settings.staffList = d.staff; if (!d.staff.some(function (s) { return s.name === settings.me; })) settings.me = d.staff[0].name; save("set.v1", settings); }
-  (d.clients || []).forEach(function (c) {
+  if (!d || typeof d !== "object" || Array.isArray(d) || (d.v !== 1 && d.v !== 2)) { toast("取り込み用の文字ではありません"); return false; }
+  // 取り込みデータは信用せず、1つずつ型を検査して、不正なものは捨てる
+  if (d.notes && typeof d.notes === "object" && !Array.isArray(d.notes)) {
+    settings.noteSeeds = settings.noteSeeds || {};
+    Object.keys(d.notes).slice(0, 40).forEach(function (nk) {
+      if (nk === "__proto__" || nk === "constructor" || nk === "prototype" || !Array.isArray(d.notes[nk])) return;
+      settings.noteSeeds[nk.slice(0, 40)] = d.notes[nk].filter(function (x) { return typeof x === "string" && x; }).slice(0, 40).map(function (x) { return x.slice(0, 40); });
+    });
+    save("set.v1", settings);
+  }
+  if (Array.isArray(d.staff)) {
+    var sl = d.staff.filter(function (x) { return x && typeof x === "object" && strv(x.name, 20); }).slice(0, 10).map(function (x) { var n = strv(x.name, 20); return { name: n, code: (strv(x.code, 4) || n.slice(0, 1)).toUpperCase() }; });
+    if (sl.length) { settings.staffList = sl; if (!sl.some(function (s) { return s.name === settings.me; })) settings.me = sl[0].name; save("set.v1", settings); }
+  }
+  if (Array.isArray(d.clients)) d.clients.slice(0, 2000).forEach(function (c) {
     if (typeof c === "string") c = { name: c };
-    var ex = clientDetail(c.name); if (ex) { for (var k in c) ex[k] = c[k]; } else clients.push(c);
+    if (!c || typeof c !== "object") return;
+    var name = strv(c.name, 80); if (!name) return;
+    var cl = { name: name };
+    ["address", "tel", "source", "confidence", "alias"].forEach(function (k) { var v = strv(c[k], 200); if (v) cl[k] = v; });
+    var ex = clientDetail(name); if (ex) { for (var k in cl) ex[k] = cl[k]; } else clients.push(cl);
   });
   save("clients.v2", clients);
   if (d.mode !== "append") slips = slips.filter(function (r) { return !r.imported; });
   var base = slips.filter(function (r) { return r.imported; }).length;
-  (d.slips || []).forEach(function (x, i) {
-    var unit = x.kg && Object.keys(x.kg).length ? "kg" : "個";
-    slips.push({ no: "取込-" + (base + i + 1), date: x.d, client: x.c, total: x.a, subtotal: x.a, taxAmount: 0, staff: { name: x.s }, kubun: x.k || "", payment: x.p || "",
-      unit: unit, tax: x.tax || "込", pcs: x.pcs || {}, kg: x.kg || {}, lines: [], status: "取込", imported: true });
+  (Array.isArray(d.slips) ? d.slips.slice(0, 5000) : []).forEach(function (x) {
+    if (!x || typeof x !== "object") return;
+    var date = strv(x.d, 10), total = Number(x.a), cn = strv(x.c, 80);
+    if (!DATE_RE.test(date) || !isFinite(total) || total < 0 || total > 1e9 || !cn) return;
+    var kg = numMap(x.kg), pcs = numMap(x.pcs), unit = Object.keys(kg).length ? "kg" : "個";
+    base++;
+    slips.push({ no: "取込-" + base, date: date, client: cn, total: total, subtotal: total, taxAmount: 0, staff: { name: strv(x.s, 20) }, kubun: strv(x.k, 10), payment: strv(x.p, 10),
+      unit: unit, tax: x.tax === "抜" ? "抜" : "込", pcs: pcs, kg: kg, lines: [], status: "取込", imported: true });
   });
   save("hist.v1", slips); renderHead(); renderLines();
   if (!quiet) toast("取り込みました：取引先 " + clients.length + "件、過去の記録 " + slips.filter(function (r) { return r.imported; }).length + "件");
@@ -747,7 +803,16 @@ function importMany(text) {
   toast("取り込みました：取引先 " + clients.length + "件、過去の記録 " + n + "件（" + ok + "個の文字を取り込み）");
   return true;
 }
-$("impBtn").addEventListener("click", function () { if (importMany($("impText").value)) { $("impText").value = ""; impInfo(); $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", "); drawMe(); } });
+function afterImport() { impInfo(); $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", "); drawMe(); }
+$("impBtn").addEventListener("click", function () { if (importMany($("impText").value)) { $("impText").value = ""; afterImport(); } });
+$("impFileBtn").addEventListener("click", function () { $("impFile").click(); });
+$("impFile").addEventListener("change", function () {
+  var f = this.files && this.files[0], inp = this; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { if (importMany(String(r.result))) afterImport(); };
+  r.onerror = function () { toast("ファイルを読めませんでした"); };
+  r.readAsText(f); inp.value = "";
+});
 $("impClear").addEventListener("click", function () {
   if (!confirm("取り込んだ取引先と過去の記録を、このスマホから消しますか？（発行した仕切書は残ります）")) return;
   clients = []; save("clients.v2", clients); slips = slips.filter(function (r) { return !r.imported; }); save("hist.v1", slips); impInfo(); renderHead();
@@ -755,8 +820,99 @@ $("impClear").addEventListener("click", function () {
 (function () {
   var m = location.hash.match(/^#import=(.+)$/); if (!m) return;
   history.replaceState(null, "", location.pathname + location.search);
-  if (confirm("取引先と過去の記録を、このスマホに取り込みますか？")) importData(m[1]);
+  if (confirm("取引先と過去の記録を、このスマホに取り込みますか？（社長のPINが必要です）")) needBoss(function () { importData(m[1]); });
 })();
+
+// ---- 社長のPIN（スマホの中だけの簡易な鍵。本番はサーバーのログインにする） ----
+function sha(str) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }); }
+var bossUntil = 0;
+function pinSheet(title, hint, onDone) {
+  var root = $("sheetRoot"), val = "";
+  root.innerHTML = '<div class="sheet-bg" id="pbg"><div class="sheet"><h2>' + S.esc(title) + '</h2><p class="hint">' + S.esc(hint) + '</p><div class="pdots" id="pd"></div><div class="pk" id="pk"></div><div class="bt"><button type="button" class="btn sub" id="pNo">やめる</button></div></div></div>';
+  var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
+  $("pk").innerHTML = keys.map(function (k) { return k ? '<button type="button" data-k="' + k + '">' + k + "</button>" : "<span></span>"; }).join("");
+  function draw() { $("pd").textContent = "●".repeat(val.length) + "○".repeat(4 - val.length); }
+  draw();
+  $("pbg").addEventListener("click", function (e) {
+    if (e.target.id === "pNo" || e.target.id === "pbg") { root.innerHTML = ""; return; }
+    var b = e.target.closest("[data-k]"); if (!b) return;
+    if (b.dataset.k === "⌫") val = val.slice(0, -1); else if (val.length < 4) val += b.dataset.k;
+    draw();
+    if (val.length === 4) { var v = val; root.innerHTML = ""; onDone(v); }
+  });
+}
+function lockLeft() { var l = load("pin.lock", { fails: 0, until: 0 }); return Math.max(0, Math.ceil((l.until - Date.now()) / 1000)); }
+function pinWrong() { var l = load("pin.lock", { fails: 0, until: 0 }); l.fails = (l.fails || 0) + 1; if (l.fails % 5 === 0) l.until = Date.now() + Math.min(900, 30 * Math.pow(2, l.fails / 5 - 1)) * 1000; save("pin.lock", l); }
+function pinOk() { save("pin.lock", { fails: 0, until: 0 }); }
+function needBoss(cb) {
+  if (Date.now() < bossUntil) { cb(); return; }
+  if (settings.pinHash && lockLeft() > 0) { toast("PINを続けて間違えました。あと" + lockLeft() + "秒、待ってください"); return; }
+  if (!settings.pinHash) {
+    pinSheet("社長のPINを決める", "4けたの数字です。最初に設定を開いた人が決めます。決めたら、設定を開く時と、取引先の表示名を変える時に聞かれます。忘れないでください。", function (p1) {
+      pinSheet("もう一度、同じPINを入れる", "確認です。", function (p2) {
+        if (p1 !== p2) { toast("PINが違います。最初からやり直してください"); return; }
+        var salt = Math.random().toString(36).slice(2) + Date.now();
+        sha(salt + p1).then(function (h) { settings.pinSalt = salt; settings.pinHash = h; save("set.v1", settings); bossUntil = Date.now() + 600000; toast("社長のPINを決めました"); cb(); });
+      });
+    });
+    return;
+  }
+  pinSheet("社長のPIN", "社長だけが変えられます。", function (p) {
+    sha(settings.pinSalt + p).then(function (h) { if (h === settings.pinHash) { bossUntil = Date.now() + 600000; pinOk(); cb(); } else { pinWrong(); toast(lockLeft() > 0 ? "PINを続けて間違えました。あと" + lockLeft() + "秒、待ってください" : "PINが違います"); } });
+  });
+}
+$("pinChange").addEventListener("click", function () {
+  pinSheet("新しいPIN", "4けたの数字を入れてください。", function (p1) {
+    pinSheet("もう一度、同じPINを入れる", "確認です。", function (p2) {
+      if (p1 !== p2) { toast("PINが違います。もう一度やり直してください"); return; }
+      var salt = Math.random().toString(36).slice(2) + Date.now();
+      sha(salt + p1).then(function (h) { settings.pinSalt = salt; settings.pinHash = h; save("set.v1", settings); toast("PINを変えました"); });
+    });
+  });
+});
+
+// ---- 仕切書に出す取引先の名前（表示名）。社長だけが決められる ----
+function aliasEdit(name, q) {
+  needBoss(function () {
+    var c = clientDetail(name);
+    sheet("「" + name + "」の仕切書に出す名前", [], c && c.alias || "", "例：A社（空にすると、本名が出ます）", function (v) {
+      var d = clientDetail(name); if (!d) { d = { name: name }; clients.push(d); }
+      if (v) d.alias = v; else delete d.alias;
+      save("clients.v2", clients); toast(v ? "表示名を「" + v + "」にしました" : "表示名を消しました");
+      clientSheet(q);
+    });
+  });
+}
+
+// ---- CSVの書き出し（仮の列。様式が分かったら合わせる） ----
+function csvCell(v) { if (typeof v === "string" && /^[=+\-@\t\r]/.test(v)) v = "'" + v; v = String(v == null ? "" : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function stamp(iso) { var d = iso ? new Date(iso) : null; if (!d || isNaN(d)) return ""; return d.getFullYear() + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + ("0" + d.getDate()).slice(-2) + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+function lineText(r) {
+  if (r.imported) { var m = r.unit === "kg" ? r.kg : r.pcs; return Object.keys(m || {}).map(function (k) { return k + (r.unit === "kg" ? " " + m[k] + "円/kg" : " " + m[k] + "円"); }).join(" / "); }
+  return (r.lines || []).map(function (l) { return l.kind === "deduct" ? l.name + " -" + Math.abs(l.amount || S.lineAmount(l)) + "円" : l.name + " " + l.qty + (r.unit === "kg" ? "kg" : "個") + "×" + l.price + "円" + (l.note ? "（" + l.note + "）" : ""); }).join(" / ");
+}
+$("csvBtn").addEventListener("click", function () {
+  var rows = filtered().map(function (x) { return x.r; });
+  if (!rows.length) { toast("書き出す記録がありません"); return; }
+  var head = ["日付", "仕切書No.", "取引先", "仕切書の表示名", "担当者", "区分", "支払", "買い方", "税", "小計", "消費税", "合計", "状態", "訂正元No.", "訂正後No.", "受領サイン日時", "明細"];
+  var out = [head].concat(rows.map(function (r) {
+    return [r.date, r.imported ? "" : r.no, r.client, r.clientShown || "", r.staff && r.staff.name || "", r.kubun || "区分なし", r.payment || "不明", r.unit === "kg" ? "キロ買い" : "個数買い", r.tax === "抜" ? "税抜" : "税込",
+      r.imported ? "" : r.subtotal, r.imported ? "" : r.taxAmount, r.total, r.status, r.corrects || "", r.supersededBy || "", stamp(r.signedAt), lineText(r)];
+  }));
+  var csv = "\uFEFF" + out.map(function (row) { return row.map(csvCell).join(","); }).join("\r\n") + "\r\n";
+  var name = "shikirisho_" + ymd(new Date()).replace(/-/g, "") + ".csv", blob = new Blob([csv], { type: "text/csv;charset=utf-8" }), file = null;
+  try { file = new File([blob], name, { type: "text/csv" }); } catch (e) {}
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(function () {}); return; }
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast("CSVを書き出しました（" + rows.length + "件）");
+});
+
+// ---- 画面を動かさない：文字の選択・コピーの表示・サイン画面の引っ張りを止める ----
+document.addEventListener("selectstart", function (e) { var t = e.target && (e.target.nodeType === 3 ? e.target.parentElement : e.target); if (!t || !t.closest || !t.closest("input,textarea")) e.preventDefault(); });
+$("sigSheet").addEventListener("contextmenu", function (e) { e.preventDefault(); });
+$("sigSheet").addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+if (!clients.length && !slips.some(function (r) { return r.imported; })) setTimeout(function () { toast("取り込んだデータがありません。⚙設定から取り込んでください"); }, 700);
 
 renderHead(); renderLines();
 </script>

@@ -38,10 +38,11 @@
     return { subtotal: subtotal, taxAmount: taxAmount, total: total };
   }
 
-  function fmtDate(ymd) { // "2026-12-02" -> "2026年12月2日"
-    var p = String(ymd || "").split("-");
-    if (p.length !== 3) return esc(ymd);
-    return p[0] + "年" + Number(p[1]) + "月" + Number(p[2]) + "日";
+  function fmtDate(ymd) { // "2026-12-02" -> "2026年12月2日"。数字の形でなければ、そのまま無害化して出す
+    var t = String(ymd == null ? "" : ymd);
+    if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(t)) return esc(t);
+    var p = t.split("-");
+    return Number(p[0]) + "年" + Number(p[1]) + "月" + Number(p[2]) + "日";
   }
   function md(ymd) {
     var p = String(ymd || "").split("-");
@@ -83,7 +84,7 @@
       '<div class="slip-h"><div><div class="slip-title">仕 切 書</div><div class="slip-sub">（古物商特例）</div></div>' +
       '<div class="slip-no">No. ' + esc(rec.no) + "<br>" + fmtDate(rec.date) + "</div></div>" +
       (rec.corrects ? '<div class="slip-corr">No. ' + esc(rec.corrects) + " の訂正版です</div>" : "") +
-      '<div class="slip-to"><span class="slip-client">' + esc(rec.client || "（取引先未入力）") + "</span> 様</div>" +
+      '<div class="slip-to"><span class="slip-client">' + esc(rec.clientShown || rec.client || "（取引先未入力）") + "</span> 様</div>" +
       '<div class="slip-lead">下記のとおり申し上げます</div>' +
       '<div class="slip-total"><span>税込合計金額</span><b>' + yen(t.total) + "</b></div>" +
       '<div class="slip-iss">' + esc(iss.name) + "<br>" + esc(iss.addr) + "<br>TEL " + esc(iss.tel) +
@@ -117,23 +118,29 @@
   }
   function encode(rec) {
     var iss = rec.issuer || {};
-    var a = [1, rec.no, rec.date, rec.client, rec.staff ? rec.staff.name : "", rec.payment,
+    var a = [1, rec.no, rec.date, rec.clientShown || rec.client, rec.staff ? rec.staff.name : "", rec.payment,
       rec.unit, rec.tax, [iss.name, iss.addr, iss.tel, iss.reg],
       (rec.lines || []).map(function (l) {
         return [l.kind === "deduct" ? 1 : 0, l.name, l.qty, l.price, l.note || ""];
       }), rec.sig || rec.signed ? 1 : 0, rec.corrects || "", ts12(rec.signedAt) || rec.signedTs || ""];
     return b64urlFromStr(JSON.stringify(a));
   }
-  function decode(s) {
+  function decode(s) { // QRの中身。型を検査して、想定外のものは安全な値にする
     var a = JSON.parse(strFromB64url(s));
     if (!Array.isArray(a) || a[0] !== 1) throw new Error("形式が違います");
+    function str(x, max) { return typeof x === "string" ? x.slice(0, max || 200) : (typeof x === "number" && isFinite(x) ? String(x) : ""); }
+    function nm(x) { var n = Number(x); return isFinite(n) ? n : 0; }
+    var iss = Array.isArray(a[8]) ? a[8] : [], ls = Array.isArray(a[9]) ? a[9].slice(0, 100) : [];
+    var date = str(a[2], 20);
     return {
-      no: a[1], date: a[2], client: a[3], staff: { name: a[4] }, payment: a[5], unit: a[6], tax: a[7],
-      issuer: { name: a[8][0], addr: a[8][1], tel: a[8][2], reg: a[8][3] },
-      lines: a[9].map(function (l) {
-        return { kind: l[0] ? "deduct" : "item", name: l[1], qty: l[2], price: l[3], note: l[4] };
+      no: str(a[1], 40), date: /^\d{4}-\d{1,2}-\d{1,2}$/.test(date) ? date : "", client: str(a[3], 120), staff: { name: str(a[4], 40) }, payment: str(a[5], 10),
+      unit: a[6] === "kg" ? "kg" : "個", tax: a[7] === "抜" ? "抜" : "込",
+      issuer: { name: str(iss[0], 120), addr: str(iss[1], 200), tel: str(iss[2], 40), reg: str(iss[3], 40) },
+      lines: ls.map(function (l) {
+        l = Array.isArray(l) ? l : [];
+        return { kind: l[0] ? "deduct" : "item", name: str(l[1], 80), qty: nm(l[2]), price: nm(l[3]), note: str(l[4], 120) };
       }),
-      signed: !!a[10], corrects: a[11] || "", signedTs: a[12] || ""
+      signed: !!a[10], corrects: str(a[11], 60), signedTs: /^\d{12}$/.test(str(a[12], 20)) ? str(a[12], 20) : ""
     };
   }
 
