@@ -12,7 +12,7 @@
     var n = parseFloat(String(v == null ? "" : v).replace(/[,，]/g, ""));
     return isFinite(n) ? n : 0;
   }
-  function yen(n) { return (n < 0 ? "▲" : "") + "¥" + Math.abs(n).toLocaleString("ja-JP"); }
+  function yen(n) { return (n < 0 ? "▲" : "") + "¥" + Math.abs(n).toLocaleString("ja-JP") + "-"; }
 
   // 1行の金額。キロ買いで小数が出たら1円未満は切り捨て（要確認事項）
   function lineAmount(l) {
@@ -80,12 +80,12 @@
     var i, tk = function (k) { return k === 1 || k === 4 || k === 7 ? " tk" : ""; };
     var t = String(Math.abs(Math.floor(n))), neg = n < 0;
     if (!n || n !== n) { var blank = ""; for (i = 0; i < 8; i++) blank += '<td class="g' + tk(i) + '"></td>'; return blank + '<td class="g gl"></td>'; }
-    if (t.length > 8 || (neg && t.length === 8)) // 枠に入らない大きさ：枠を使わず、数字をそのまま出す
-      return '<td class="g gx' + (neg ? " neg" : "") + '" colspan="9">' + (neg ? "▲" : "") + esc(Math.abs(n).toLocaleString("ja-JP")) + "</td>";
+    if (t.length >= 8) // 枠に入らない大きさ・¥の入る余りがない大きさ：枠を使わず、数字をそのまま出す
+      return '<td class="g gx' + (neg ? " neg" : "") + '" colspan="9">' + (neg ? "▲" : "¥") + esc(Math.abs(n).toLocaleString("ja-JP")) + "</td>";
     var cells = []; for (i = 0; i < 8 - t.length; i++) cells.push("");
     t.split("").forEach(function (c) { cells.push(c); });
-    if (neg) cells[8 - t.length - 1] = "▲";
-    return cells.map(function (c, k) { return '<td class="g' + tk(k) + (c === "▲" ? " neg" : "") + '">' + c + "</td>"; }).join("") + '<td class="g gl"></td>';
+    if (neg) cells[8 - t.length - 1] = "▲"; else cells[8 - t.length - 1] = "¥"; // 紙の手書きと同じく、数字の直前の枠に記号を入れる
+    return cells.map(function (c, k) { return '<td class="g' + tk(k) + (c === "▲" ? " neg" : "") + '">' + c + ((k === 1 || k === 4) && /^\d$/.test(c) ? "," : "") + "</td>"; }).join("") + '<td class="g gl"></td>';
   }
   function renderSlip(rec) {
     var t = totals(rec), iss = rec.issuer || {}, lines = rec.lines || [], unit = rec.unit === "kg" ? "kg" : "個";
