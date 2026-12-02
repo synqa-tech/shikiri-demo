@@ -627,7 +627,10 @@ var shown = null;
 function openSlip(rec) {
   shown = rec;
   if (rec.supersededBy) $("qr").innerHTML = '<p class="voided">この仕切書は訂正されました（訂正版 No. ' + S.esc(rec.supersededBy) + "）</p>";
-  else { var qr = qrcode(0, "L"); qr.addData(slipUrl(rec)); qr.make(); $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }
+  else {
+    try { var qr = qrcode(0, "L"); qr.addData(slipUrl(rec)); qr.make(); $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }
+    catch (e) { $("qr").innerHTML = '<p class="voided">明細が多いため、QRを作れませんでした。明細を2枚に分けて発行してください。</p>'; }
+  }
   $("slipView").innerHTML = S.renderSlip(rec) + S.renderMeta(rec, true);
   $("mFix").hidden = !!rec.supersededBy || !!rec.imported;
   $("mZoom").textContent = "仕切書を拡大して見る（横にずらせます）";
