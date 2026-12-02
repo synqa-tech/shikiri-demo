@@ -106,10 +106,11 @@
     var dateHtml = dt ? esc(dt.era === "西暦" ? "" : dt.era) + " <b>" + dt.n + "</b> 年 <b>" + dt.m + "</b> 月 <b>" + dt.d + "</b> 日" : esc(rec.date || "");
     var cols = '<col class="c-mo"><col class="c-da"><col class="c-nm"><col class="c-q"><col class="c-pr">';
     for (var g = 0; g < 9; g++) cols += '<col class="c-g' + g + '">';
+    var pay = (rec.payment === "振込" || rec.payment === "現金") ? '<span style="border:1.5px solid #1c3f94;color:#1c3f94;border-radius:3px;padding:0 6px;font-size:12px;line-height:1.6">' + rec.payment + "</span>" : "";
     return '<div class="slipwrap"><div class="paper">' +
       '<div class="pp-head"><div class="pp-tl"><span class="t1">仕 切 書</span><span class="t2">（古物商特例）</span></div>' +
       '<div class="pp-date">' + dateHtml + '</div>' +
-      '<div class="pp-no">No. <span class="slip-no">' + esc(rec.no) + "</span></div></div>" +
+      '<div class="pp-no"' + (pay ? ' style="height:auto;overflow:visible;flex-direction:column;align-items:flex-end;gap:3px"' : "") + '><span>No. <span class="slip-no">' + esc(rec.no) + "</span></span>" + pay + "</div></div>" +
       '<div class="pp-mid"><div class="pp-to"><span class="slip-client">' + esc(rec.clientShown || rec.client || "") + '</span><span class="sama">様</span></div>' +
       '<div class="pp-iss"><div class="i1">' + l1 + '</div><div class="i2">' + esc(iss.name || "") + '</div><div class="i3">' + l3 + '</div><div class="i4">' + l4 + "</div></div></div>" +
       '<div class="pp-lead"><span>下記のとおり</span><span>申し上げます</span></div>' +
