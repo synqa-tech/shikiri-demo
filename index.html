@@ -100,7 +100,7 @@
 <div class="modal" id="setModal">
   <section class="card">
     <h2 style="margin:0 0 4px;font-size:18px">設定（このスマホだけに保存）</h2>
-    <p class="hint" style="margin:0 0 8px">アプリの版：2026-12-01 紙と同じ様式</p>
+    <p class="hint" style="margin:0 0 8px">アプリの版：2026-12-01b 発行者の取り込みを修正</p>
     <div class="field"><label>このスマホの担当者</label><div class="fchips" id="meChips"></div></div>
     <div class="field"><label for="sStaff">担当者一覧</label><input id="sStaff" placeholder="例：担当A:A, 担当B:B"></div>
     <p class="hint">「名前:記号」をカンマで区切ります。記号は仕切書No.の先頭に付きます（例：A-20261202-01）。</p>
@@ -627,10 +627,7 @@ var shown = null;
 function openSlip(rec) {
   shown = rec;
   if (rec.supersededBy) $("qr").innerHTML = '<p class="voided">この仕切書は訂正されました（訂正版 No. ' + S.esc(rec.supersededBy) + "）</p>";
-  else {
-    try { var qr = qrcode(0, "L"); qr.addData(slipUrl(rec)); qr.make(); $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }
-    catch (e) { $("qr").innerHTML = '<p class="voided">明細が多いため、QRを作れませんでした。明細を2枚に分けて発行してください。</p>'; }
-  }
+  else { var qr = qrcode(0, "L"); qr.addData(slipUrl(rec)); qr.make(); $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); }
   $("slipView").innerHTML = S.renderSlip(rec) + S.renderMeta(rec, true);
   $("mFix").hidden = !!rec.supersededBy || !!rec.imported;
   $("mZoom").textContent = "仕切書を拡大して見る（横にずらせます）";
@@ -732,10 +729,13 @@ function parseStaff(t) {
 function drawMe() {
   $("meChips").innerHTML = parseStaff($("sStaff").value).map(function (s) { return '<button type="button" data-v="' + S.esc(s.name) + '"' + (s.name === settings.me ? ' class="on"' : "") + ">" + S.esc(s.name) + "</button>"; }).join("");
 }
+// 発行者の欄を、保存されている値で書き直す（取り込みの後にも呼ぶ。古い値のまま「保存」すると上書きされるため）
+function fillIssuer() {
+  var is = settings.issuer; $("iPostal").value = is.postal || ""; $("iAddr").value = is.addr || ""; $("iName").value = is.name || ""; $("iTel").value = is.tel || ""; $("iMobile").value = is.mobile || ""; $("iFax").value = is.fax || ""; $("iReg").value = is.reg || "";
+}
 function openSettings() {
   $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", ");
-  drawMe(); impInfo();
-  var is = settings.issuer; $("iPostal").value = is.postal || ""; $("iAddr").value = is.addr || ""; $("iName").value = is.name || ""; $("iTel").value = is.tel || ""; $("iMobile").value = is.mobile || ""; $("iFax").value = is.fax || ""; $("iReg").value = is.reg || "";
+  drawMe(); impInfo(); fillIssuer();
   $("setModal").classList.add("open");
 }
 $("btnSet").addEventListener("click", function () { closeKp(); needBoss(openSettings); });
@@ -822,7 +822,7 @@ function importMany(text) {
   toast("取り込みました：取引先 " + clients.length + "件、過去の記録 " + n + "件（" + ok + "個の文字を取り込み）");
   return true;
 }
-function afterImport() { impInfo(); $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", "); drawMe(); }
+function afterImport() { impInfo(); fillIssuer(); $("sStaff").value = settings.staffList.map(function (s) { return s.name + ":" + s.code; }).join(", "); drawMe(); }
 $("impBtn").addEventListener("click", function () { if (importMany($("impText").value)) { $("impText").value = ""; afterImport(); } });
 $("impFileBtn").addEventListener("click", function () { $("impFile").click(); });
 $("impFile").addEventListener("change", function () {
