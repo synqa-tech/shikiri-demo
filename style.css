@@ -429,3 +429,5 @@ body.app input,body.app textarea{-webkit-user-select:text;user-select:text;-webk
 .paper .slip-client{white-space:normal;word-break:break-all;line-height:1.15;overflow:hidden}
 .pp-to{align-items:flex-end}
 .pp-no,.pp-no .slip-no{font-size:14px;line-height:1}
+/* 日付の文字を No. と同じく線の上に揃える（行の高さの余白で浮いていた） */
+.pp-date,.pp-date b{line-height:1}
